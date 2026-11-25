@@ -3,53 +3,61 @@
 @section('title', 'Ketua Tim & Tim Naskah')
 
 @section('content')
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p class="text-sm text-slate-600">Daftarkan tim beserta akun Google ketua timnya. Ketua tim kemudian dapat mendaftarkan anggota tim pembuat naskah melalui menu Anggota Tim.</p>
-        <a href="{{ route('teams.create') }}" class="rounded-lg bg-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">+ Daftarkan Tim</a>
-    </div>
+<x-page-header
+    kicker="Kelola | Petugas DLS"
+    title="Ketua Tim &amp; Tim Naskah"
+    description="Daftarkan tim beserta akun Google ketua timnya. Ketua tim kemudian dapat mendaftarkan anggota tim pembuat naskah melalui menu Anggota Tim.">
+    <x-slot:actions>
+        <a href="{{ route('teams.create') }}" class="btn btn-primary"><x-icon name="plus" class="size-4" /> Daftarkan Tim</a>
+    </x-slot:actions>
+</x-page-header>
 
-    <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table class="min-w-full divide-y divide-slate-200 text-sm">
-            <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <tr>
-                    <th class="px-4 py-3">Kode</th>
-                    <th class="px-4 py-3">Nama Tim</th>
-                    <th class="px-4 py-3">Ketua Tim</th>
-                    <th class="px-4 py-3">Judul Publikasi ARC</th>
-                    <th class="px-4 py-3 w-28">Anggota</th>
-                    <th class="px-4 py-3 w-36"></th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-                @forelse ($teams as $team)
-                    <tr class="hover:bg-slate-50">
-                        <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-600">{{ $team->code ?? '—' }}</td>
-                        <td class="px-4 py-3 font-medium text-slate-800">{{ $team->name }}</td>
-                        <td class="px-4 py-3">
-                            <p>{{ $team->ketuaTim?->name ?? '—' }}</p>
-                            <p class="text-xs text-slate-500">{{ $team->ketuaTim?->email }}</p>
-                        </td>
-                        <td class="px-4 py-3">
-                            <span class="inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">{{ $team->arc_publications_count }} judul</span>
-                        </td>
-                        <td class="px-4 py-3">{{ $team->members_count }}</td>
-                        <td class="px-4 py-3 text-right whitespace-nowrap">
-                            <a href="{{ route('teams.edit', $team) }}" class="font-semibold text-blue-700 hover:underline">Edit</a>
-                            <form action="{{ route('teams.destroy', $team) }}" method="POST" class="ml-2 inline" onsubmit="return confirm('Hapus tim {{ $team->name }}?')">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="font-semibold text-red-600 hover:underline">Hapus</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">Belum ada tim terdaftar.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
+<div class="card reveal overflow-x-auto">
+    <table class="min-w-full text-sm">
+        <thead>
+            <tr class="border-b border-line bg-surface">
+                <th class="th !pl-5">Kode</th>
+                <th class="th">Nama Tim</th>
+                <th class="th">Ketua Tim</th>
+                <th class="th">Judul Publikasi ARC</th>
+                <th class="th w-28">Anggota</th>
+                <th class="th w-36 !pr-5"></th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-line/60">
+            @forelse ($teams as $team)
+            <tr class="transition-colors hover:bg-surface">
+                <td class="px-4 py-3 !pl-5"><span class="chip bg-paper font-mono text-xs text-muted ring-1 ring-inset ring-line-strong">{{ $team->code ?? '—' }}</span></td>
+                <td class="px-4 py-3 font-semibold text-ink">{{ $team->name }}</td>
+                <td class="px-4 py-3">
+                    <p class="font-medium">{{ $team->ketuaTim?->name ?? '—' }}</p>
+                    <p class="font-mono text-[11px] text-faint">{{ $team->ketuaTim?->email }}</p>
+                </td>
+                <td class="px-4 py-3"><span class="badge-arc">{{ $team->arc_publications_count }} judul</span></td>
+                <td class="px-4 py-3">
+                    <span class="inline-flex items-center gap-1.5 font-mono text-sm font-semibold text-ink"><x-icon name="users" class="size-4 text-faint" /> {{ $team->members_count }}</span>
+                </td>
+                <td class="whitespace-nowrap px-4 py-3 text-right !pr-5">
+                    <div class="flex justify-end gap-1">
+                        <a href="{{ route('teams.edit', $team) }}" class="btn btn-ghost btn-sm"><x-icon name="edit" class="size-3.5" /> Edit</a>
+                        <form action="{{ route('teams.destroy', $team) }}" method="POST" class="inline" onsubmit="return confirm('Hapus tim {{ $team->name }}?')">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-sm text-red transition hover:bg-red-soft"><x-icon name="trash" class="size-3.5" /> Hapus</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            @empty
+            <tr>
+                <td colspan="6" class="px-5 py-8"><x-empty-state icon="users" text="Belum ada tim terdaftar." /></td>
+            </tr>
+            @endforelse
+        </tbody>
+    </table>
+</div>
 
-    @if ($teams->hasPages())
-        <div class="mt-4">{{ $teams->links() }}</div>
-    @endif
+@if ($teams->hasPages())
+<div class="mt-4">{{ $teams->links() }}</div>
+@endif
 @endsection

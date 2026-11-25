@@ -6,7 +6,7 @@
     <title>@yield('title', 'Masuk') - Grobook</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="flex min-h-screen items-center justify-center bg-slate-50 px-4 font-sans text-slate-800 antialiased">
+<body class="min-h-screen font-sans text-ink antialiased">
     @yield('content')
 </body>
 </html>

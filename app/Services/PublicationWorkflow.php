@@ -16,7 +16,10 @@ use Illuminate\Support\Facades\DB;
 
 class PublicationWorkflow
 {
-    public function __construct(private KartuKendaliGenerator $kartuKendali) {}
+    public function __construct(
+        private KartuKendaliGenerator $kartuKendali,
+        private GoogleDriveStorage $googleDrive,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $attributes
@@ -86,8 +89,11 @@ class PublicationWorkflow
             $originalName = null;
 
             if ($file !== null) {
-                $filePath = $file->store('revisions/'.$publication->id, 'local');
                 $originalName = $file->getClientOriginalName();
+                $filePath = $this->googleDrive->uploadUploadedFile(
+                    $file,
+                    'Revisi '.$publication->number.' - '.$originalName,
+                );
             }
 
             $revision = Revision::create([
@@ -171,7 +177,10 @@ class PublicationWorkflow
         return PublicationFile::create([
             'publication_id' => $publication->id,
             'version' => $version,
-            'file_path' => $file->store('publications/'.$publication->id, 'local'),
+            'file_path' => $this->googleDrive->uploadUploadedFile(
+                $file,
+                'Naskah '.$publication->number.' - v'.$version.'.pdf',
+            ),
             'original_name' => $file->getClientOriginalName(),
             'drive_link' => $driveLink,
             'uploaded_by' => $user->id,

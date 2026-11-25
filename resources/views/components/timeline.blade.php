@@ -1,34 +1,43 @@
 @props(['events', 'revisions' => null])
 
-@php($colors = [
-    'submitted' => 'bg-blue-500',
-    'content_approved' => 'bg-green-500',
-    'revision_requested' => 'bg-red-500',
-    'resubmitted' => 'bg-amber-500',
-    'forwarded_to_final' => 'bg-purple-500',
-    'final_approved' => 'bg-green-600',
-])
+@php
+    $lineColors = [
+        'submitted' => 'var(--color-brand)',
+        'content_approved' => 'var(--color-green)',
+        'revision_requested' => 'var(--color-amber)',
+        'resubmitted' => 'var(--color-cyan)',
+        'forwarded_to_final' => 'var(--color-violet)',
+        'final_approved' => 'var(--color-green)',
+    ];
+@endphp
 
-<ol class="relative space-y-6 border-l-2 border-slate-200 pl-6">
+<ol class="tl">
     @foreach ($events as $event)
-        <li class="relative">
-            <span class="absolute -left-[31px] top-1 size-4 rounded-full border-2 border-white {{ $colors[$event->action->value] ?? 'bg-slate-400' }}"></span>
-            <div class="flex flex-wrap items-baseline gap-x-2">
-                <p class="font-semibold text-slate-800">{{ $event->action->label() }}</p>
-                <p class="text-xs text-slate-500">{{ $event->created_at->format('d/m/Y H:i') }} WIB</p>
-            </div>
-            <p class="text-sm text-slate-600">
-                oleh {{ $event->user?->name ?? 'Sistem' }}
-                @if ($event->user)
-                    <span class="text-xs text-slate-400">({{ $event->user->role->label() }})</span>
+        @php($lineColor = $lineColors[$event->action->value] ?? 'var(--color-line-strong)')
+        @php($nextEvent = $events->get($loop->index + 1))
+        @php($nextLineColor = $nextEvent ? ($lineColors[$nextEvent->action->value] ?? 'var(--color-line-strong)') : $lineColor)
+        <li class="reveal relative" style="--timeline-color: {{ $lineColor }}; --timeline-next-color: {{ $nextLineColor }}; --d: {{ $loop->index * 60 }}ms">
+            <div class="tl-content min-w-0">
+                <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                    <p class="text-sm font-bold text-ink">{{ $event->action->label() }}</p>
+                    <p class="font-mono text-[11px] text-faint">{{ $event->created_at->format('d/m/Y H:i') }} WIB</p>
+                </div>
+                <p class="mt-0.5 text-sm text-muted">
+                    oleh <span class="font-semibold text-ink">{{ $event->user?->name ?? 'Sistem' }}</span>
+                    @if ($event->user)
+                        <span class="text-xs text-faint">({{ $event->user->role->label() }})</span>
+                    @endif
+                </p>
+                @if ($event->description)
+                    <p class="note tl-note mt-2 whitespace-pre-line text-sm leading-relaxed">{{ $event->description }}</p>
                 @endif
-            </p>
-            @if ($event->description)
-                <p class="mt-1 whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">{{ $event->description }}</p>
-            @endif
-            @if (($event->metadata['revision_id'] ?? null) && $revisions?->get($event->metadata['revision_id'])?->file_path)
-                <a href="{{ route('files.revision', $event->metadata['revision_id']) }}" target="_blank" class="mt-1 inline-block text-sm font-semibold text-blue-700 hover:underline">Lihat file detail revisi (PDF)</a>
-            @endif
+                @if (($event->metadata['revision_id'] ?? null) && $revisions?->get($event->metadata['revision_id'])?->file_path)
+                    <a href="{{ route('files.revision', $event->metadata['revision_id']) }}" target="_blank"
+                       class="chip mt-2 bg-amber-soft text-amber ring-1 ring-inset ring-amber/30 transition hover:bg-amber hover:text-white">
+                        <x-icon name="file" class="size-3.5" /> File detail revisi (PDF)
+                    </a>
+                @endif
+            </div>
         </li>
     @endforeach
 </ol>

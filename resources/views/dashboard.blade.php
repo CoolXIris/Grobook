@@ -3,56 +3,88 @@
 @section('title', 'Dashboard')
 
 @section('content')
-    <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    @php
+        $role = auth()->user()->role;
+        $meta = match ($role) {
+            \App\Enums\Role::TimNaskah => [
+                'desc' => 'Pantau pengajuan Anda, perbaiki naskah yang direvisi, dan unduh dokumen final yang telah selesai.',
+                'stats' => [['book', 'brand'], ['refresh', 'cyan'], ['alert', 'amber'], ['check-circle', 'green']],
+            ],
+            \App\Enums\Role::KetuaTim => [
+                'desc' => 'Periksa konten naskah anggota tim Anda, isi kartu kendali kualitas, dan kelola keanggotaan tim.',
+                'stats' => [['clipboard', 'brand'], ['users', 'violet'], ['book', 'ink'], ['check-circle', 'green']],
+            ],
+            \App\Enums\Role::PetugasDls => [
+                'desc' => 'Review layout & non-konten, teruskan naskah ke ketua DLS, dan kelola master ARC serta butir kartu kendali.',
+                'stats' => [['layout', 'brand'], ['send', 'violet'], ['download', 'green'], ['books', 'ink']],
+            ],
+            \App\Enums\Role::KetuaDls => [
+                'desc' => 'Lakukan pengecekan akhir naskah yang lolos review DLS dan kelola seluruh akun pengguna.',
+                'stats' => [['badge-check', 'brand'], ['check-circle', 'green'], ['books', 'ink'], ['users', 'violet']],
+            ],
+        };
+    @endphp
+
+    <x-page-header :kicker="$role->label()" title="Meja Kerja" :description="$meta['desc']">
+        @if ($role === \App\Enums\Role::TimNaskah)
+            <a href="{{ route('publications.create') }}" class="btn btn-primary"><x-icon name="plus" class="size-4" /> Ajukan Publikasi</a>
+        @endif
+    </x-page-header>
+
+    <div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
         @foreach ($counts as $label => $value)
-            <div class="rounded-xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-                <p class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ $label }}</p>
-                <p class="mt-2 text-3xl font-bold tracking-tight text-slate-900 tabular-nums">{{ $value }}</p>
-            </div>
+            <x-stat :label="$label" :value="$value" :icon="$meta['stats'][$loop->index][0]" :tone="$meta['stats'][$loop->index][1]" :delay="$loop->index * 70" />
         @endforeach
     </div>
 
+    <div class="mt-6">
+        <p class="kicker mb-2">Alur proses publikasi</p>
+        <x-pipeline :counts="$pipeline" />
+    </div>
+
     <div class="mt-6 grid gap-6 lg:grid-cols-2">
-        <div class="flex flex-col rounded-xl border border-slate-200/80 bg-white shadow-2xs">
-            <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-                <h2 class="text-sm font-semibold text-slate-800">{{ $actionLabel }}</h2>
-                <a href="{{ route($actionRoute) }}" class="text-xs font-semibold text-blue-700 hover:text-blue-900">Lihat semua &rarr;</a>
+        <div class="card reveal flex flex-col" style="--d: 120ms">
+            <div class="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+                <div class="flex items-center gap-2.5">
+                    <span class="icon-tile size-8 bg-amber-soft text-amber"><x-icon name="inbox" class="size-4" /></span>
+                    <h2 class="text-sm font-bold text-ink">{{ $actionLabel }}</h2>
+                </div>
+                <a href="{{ route($actionRoute) }}" class="link text-xs">Lihat semua &rarr;</a>
             </div>
             <div class="flex-1 space-y-2.5 p-5">
                 @forelse ($actionItems as $publication)
-                    <a href="{{ route('publications.show', $publication) }}" class="block rounded-lg border border-slate-200/80 px-4 py-3 transition hover:border-blue-300 hover:bg-slate-50/70">
+                    <a href="{{ route('publications.show', $publication) }}" class="card-hover block rounded-lg border border-line bg-surface px-4 py-3">
                         <div class="flex items-start justify-between gap-3">
-                            <p class="text-sm font-medium text-slate-900">{{ $publication->title }}</p>
+                            <p class="text-sm font-semibold text-ink">{{ $publication->title }}</p>
                             <x-status-badge :status="$publication->status" />
                         </div>
-                        <p class="mt-1 text-xs text-slate-500"><span class="font-mono text-slate-400">{{ $publication->number }}</span> &middot; {{ $publication->user->name }}</p>
+                        <p class="mt-1 font-mono text-[11px] text-faint">{{ $publication->number }} &middot; {{ $publication->user->name }}</p>
                     </a>
                 @empty
-                    <div class="py-8 text-center">
-                        <p class="text-sm text-slate-400">Tidak ada naskah yang menunggu tindakan Anda.</p>
-                    </div>
+                    <x-empty-state text="Tidak ada naskah yang menunggu tindakan Anda. Semua terkendali." />
                 @endforelse
             </div>
         </div>
 
-        <div class="flex flex-col rounded-xl border border-slate-200/80 bg-white shadow-2xs">
-            <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-                <h2 class="text-sm font-semibold text-slate-800">Publikasi Terbaru</h2>
-                <a href="{{ route('publications.index') }}" class="text-xs font-semibold text-blue-700 hover:text-blue-900">Lihat semua &rarr;</a>
+        <div class="card reveal flex flex-col" style="--d: 180ms">
+            <div class="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+                <div class="flex items-center gap-2.5">
+                    <span class="icon-tile size-8 bg-blue-soft text-brand"><x-icon name="clock" class="size-4" /></span>
+                    <h2 class="text-sm font-bold text-ink">Publikasi Terbaru</h2>
+                </div>
+                <a href="{{ route('publications.index') }}" class="link text-xs">Lihat semua &rarr;</a>
             </div>
             <div class="flex-1 space-y-2.5 p-5">
                 @forelse ($recent as $publication)
-                    <a href="{{ route('publications.show', $publication) }}" class="block rounded-lg border border-slate-200/80 px-4 py-3 transition hover:border-blue-300 hover:bg-slate-50/70">
+                    <a href="{{ route('publications.show', $publication) }}" class="card-hover block rounded-lg border border-line bg-surface px-4 py-3">
                         <div class="flex items-start justify-between gap-3">
-                            <p class="text-sm font-medium text-slate-900">{{ $publication->title }}</p>
+                            <p class="text-sm font-semibold text-ink">{{ $publication->title }}</p>
                             <x-status-badge :status="$publication->status" />
                         </div>
-                        <p class="mt-1 text-xs text-slate-500"><span class="font-mono text-slate-400">{{ $publication->number }}</span> &middot; {{ $publication->team->name }} &middot; {{ $publication->created_at->format('d/m/Y') }}</p>
+                        <p class="mt-1 font-mono text-[11px] text-faint">{{ $publication->number }} &middot; {{ $publication->team->name }} &middot; {{ $publication->created_at->format('d/m/Y') }}</p>
                     </a>
                 @empty
-                    <div class="py-8 text-center">
-                        <p class="text-sm text-slate-400">Belum ada publikasi.</p>
-                    </div>
+                    <x-empty-state text="Belum ada publikasi. Mulai dari pengajuan naskah pertama." />
                 @endforelse
             </div>
         </div>

@@ -24,8 +24,9 @@ Route::get('/', fn () => redirect()->route(auth()->check() ? 'dashboard' : 'logi
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
     Route::get('/auth/google/redirect', [AuthController::class, 'redirectToGoogle'])->name('auth.google.redirect');
-    Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->name('auth.google.callback');
 });
+
+Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->name('auth.google.callback');
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
@@ -34,6 +35,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/publikasi', [PublicationController::class, 'index'])->name('publications.index');
     Route::get('/publikasi/{publication}', [PublicationController::class, 'show'])->name('publications.show');
     Route::get('/histori', [HistoryController::class, 'index'])->name('history.index');
+
+    Route::middleware('role:ketua_dls')->group(function () {
+        Route::get('/pengaturan/google-drive', [AuthController::class, 'showGoogleDriveSettings'])->name('google-drive.settings');
+        Route::get('/pengaturan/google-drive/hubungkan', [AuthController::class, 'redirectToGoogleDrive'])->name('google-drive.connect');
+    });
 
     Route::get('/file/naskah/{publicationFile}', [FileController::class, 'publicationFile'])->name('files.publication');
     Route::get('/file/revisi/{revision}', [FileController::class, 'revisionFile'])->name('files.revision');

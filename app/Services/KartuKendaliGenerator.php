@@ -8,10 +8,11 @@ use App\Models\ChecklistSection;
 use App\Models\QualityCard;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Support\Facades\Storage;
 
 class KartuKendaliGenerator
 {
+    public function __construct(private GoogleDriveStorage $googleDrive) {}
+
     public function generate(QualityCard $card): string
     {
         $card->load([
@@ -81,9 +82,10 @@ class KartuKendaliGenerator
             'progres' => $progres,
         ])->setPaper('a4');
 
-        $path = 'kartu-kendali/'.$publication->number.'-v'.$card->id.'.pdf';
-        Storage::disk('local')->put($path, $pdf->output());
-
-        return $path;
+        return $this->googleDrive->uploadContents(
+            $pdf->output(),
+            'Kartu Kendali '.$publication->number.' - v'.$card->id.'.pdf',
+            'application/pdf',
+        );
     }
 }

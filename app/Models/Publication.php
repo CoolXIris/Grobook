@@ -24,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'number', 'user_id', 'team_id', 'type', 'arc_publication_id', 'title', 'title_en',
     'release_date', 'frequency', 'language', 'year', 'pages_romawi', 'pages_arabic',
     'has_cooperation', 'published_for', 'cover_maker', 'orientation', 'paper_size',
-    'status', 'submitted_at', 'completed_at',
+    'status', 'submitted_at', 'completed_at', 'final_archive_path',
 ])]
 class Publication extends Model
 {
