@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PushSubscription;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -32,9 +33,10 @@ class PushSubscriptionController extends Controller
             'contentEncoding' => ['nullable', 'string', 'in:aes128gcm,aesgcm'],
         ]);
 
-        $request->user()->pushSubscriptions()->updateOrCreate(
+        PushSubscription::updateOrCreate(
             ['endpoint' => $data['endpoint']],
             [
+                'user_id' => $request->user()->id,
                 'public_key' => $data['keys']['p256dh'],
                 'auth_token' => $data['keys']['auth'],
                 'content_encoding' => $data['contentEncoding'] ?? 'aes128gcm',

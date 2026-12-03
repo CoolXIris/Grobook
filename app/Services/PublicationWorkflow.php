@@ -73,7 +73,7 @@ class PublicationWorkflow
 
             $publication->update(['status' => PublicationStatus::ReviewDls]);
             $this->record($publication, $ketuaTim, TimelineAction::ContentApproved, 'Kartu kendali kualitas diisi dan naskah disetujui untuk lanjut ke review Petugas DLS.');
-            $this->notify($publication, $this->teamAuthors($publication)->concat($this->usersWithRole(Role::PetugasDls)), 'Naskah diteruskan ke Petugas DLS', "{$publication->number} disetujui Ketua Tim dan membutuhkan review layout non-konten oleh Petugas DLS.");
+            $this->notify($publication, $this->publicationAuthors($publication)->concat($this->usersWithRole(Role::PetugasDls)), 'Naskah diteruskan ke Petugas DLS', "{$publication->number} disetujui Ketua Tim dan membutuhkan review layout non-konten oleh Petugas DLS.");
 
             return $card;
         });
@@ -119,7 +119,7 @@ class PublicationWorkflow
                 'stage' => $stage->value,
                 'revision_id' => $revision->id,
             ]);
-            $this->notify($publication, $this->teamAuthors($publication), 'Naskah perlu direvisi', "{$publication->number} perlu direvisi. Catatan: {$comment}");
+            $this->notify($publication, $this->publicationAuthors($publication), 'Naskah perlu direvisi', "{$publication->number} perlu direvisi. Catatan: {$comment}");
 
             return $revision;
         });
@@ -162,7 +162,7 @@ class PublicationWorkflow
         return DB::transaction(function () use ($publication, $petugas) {
             $publication->update(['status' => PublicationStatus::ReviewAkhir]);
             $this->record($publication, $petugas, TimelineAction::ForwardedToFinal, 'Layout dan non-konten sesuai, naskah diteruskan ke Ketua DLS untuk pengecekan akhir.');
-            $this->notify($publication, $this->teamAuthors($publication)->concat(collect([$publication->team->ketuaTim]))->concat($this->usersWithRole(Role::KetuaDls)), 'Naskah masuk pengecekan akhir', "{$publication->number} lolos review layout dan non-konten, lalu diteruskan ke Ketua DLS untuk pengecekan final.");
+            $this->notify($publication, $this->publicationAuthors($publication)->concat(collect([$publication->team->ketuaTim]))->concat($this->usersWithRole(Role::KetuaDls)), 'Naskah masuk pengecekan akhir', "{$publication->number} lolos review layout dan non-konten, lalu diteruskan ke Ketua DLS untuk pengecekan final.");
 
             return $publication;
         });
@@ -177,7 +177,7 @@ class PublicationWorkflow
             ]);
 
             $this->record($publication, $ketuaDls, TimelineAction::FinalApproved, 'Pengecekan akhir disetujui. Naskah siap diunggah ke portal publikasi pusat.');
-            $this->notify($publication, $this->teamAuthors($publication)->concat(collect([$publication->team->ketuaTim]))->concat($this->usersWithRole(Role::PetugasDls))->concat($this->usersWithRole(Role::KetuaDls)), 'Naskah publikasi disetujui', "{$publication->number} telah disetujui dan siap dipublikasikan.");
+            $this->notify($publication, $this->publicationAuthors($publication)->concat(collect([$publication->team->ketuaTim]))->concat($this->usersWithRole(Role::PetugasDls))->concat($this->usersWithRole(Role::KetuaDls)), 'Naskah publikasi disetujui', "{$publication->number} telah disetujui dan siap dipublikasikan.");
 
             return $publication;
         });
@@ -213,10 +213,16 @@ class PublicationWorkflow
     }
 
     /** @return \Illuminate\Support\Collection<int, User> */
-    private function teamAuthors(Publication $publication): \Illuminate\Support\Collection
+    private function publicationAuthors(Publication $publication): \Illuminate\Support\Collection
     {
-        return User::where('team_id', $publication->team_id)
-            ->where('role', Role::TimNaskah->value)
+        return User::query()
+            ->where(function ($query) use ($publication): void {
+                $query->whereKey($publication->user_id)
+                    ->orWhere(function ($members) use ($publication): void {
+                        $members->where('team_id', $publication->team_id)
+                            ->where('role', Role::TimNaskah->value);
+                    });
+            })
             ->get();
     }
 

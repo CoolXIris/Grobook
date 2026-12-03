@@ -131,23 +131,35 @@ const initWebPush = () => {
     }
 
     let subscription = null;
+    let subscriptionSynced = false;
     const csrf = $('meta[name="csrf-token"]')?.content;
     const setState = (active) => {
         button.textContent = active ? 'Matikan notifikasi' : 'Aktifkan notifikasi';
         button.setAttribute('aria-pressed', active ? 'true' : 'false');
         button.disabled = false;
     };
+    const syncSubscription = async (current) => {
+        const response = await fetch(button.dataset.storeUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
+            body: JSON.stringify(current.toJSON()),
+        });
+        if (!response.ok) throw new Error('Subscription notifikasi gagal dikaitkan dengan akun ini.');
+        subscriptionSynced = true;
+    };
 
     button.disabled = true;
     navigator.serviceWorker.register('/sw.js')
-        .then((registration) => registration.pushManager.getSubscription())
-        .then((current) => {
+        .then(async (registration) => {
+            const current = await registration.pushManager.getSubscription();
             subscription = current;
+            if (current) await syncSubscription(current);
             setState(Boolean(current));
         })
-        .catch(() => {
-            button.textContent = 'Notifikasi tidak tersedia';
-            button.title = 'Push memerlukan HTTPS (atau localhost) dan izin service worker.';
+        .catch((error) => {
+            button.textContent = subscription ? 'Perbaiki notifikasi' : 'Notifikasi tidak tersedia';
+            button.title = error.message || 'Push memerlukan HTTPS (atau localhost) dan izin service worker.';
+            button.disabled = false;
         });
 
     button.addEventListener('click', async () => {
@@ -155,14 +167,22 @@ const initWebPush = () => {
         try {
             const registration = await navigator.serviceWorker.ready;
             if (subscription) {
+                if (!subscriptionSynced) {
+                    await syncSubscription(subscription);
+                    setState(true);
+                    return;
+                }
+
                 const endpoint = subscription.endpoint;
-                await fetch(button.dataset.destroyUrl, {
+                const response = await fetch(button.dataset.destroyUrl, {
                     method: 'DELETE',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
                     body: JSON.stringify({ endpoint }),
                 });
+                if (!response.ok) throw new Error('Subscription notifikasi gagal dihentikan.');
                 await subscription.unsubscribe();
                 subscription = null;
+                subscriptionSynced = false;
                 setState(false);
                 return;
             }
@@ -181,12 +201,7 @@ const initWebPush = () => {
 
             const applicationServerKey = Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/')), (char) => char.charCodeAt(0));
             subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
-            const response = await fetch(button.dataset.storeUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
-                body: JSON.stringify(subscription.toJSON()),
-            });
-            if (!response.ok) throw new Error('Langganan notifikasi gagal disimpan.');
+            await syncSubscription(subscription);
             setState(true);
         } catch (error) {
             button.textContent = 'Gagal mengaktifkan';
