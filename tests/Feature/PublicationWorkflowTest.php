@@ -20,6 +20,12 @@ class PublicationWorkflowTest extends TestCase
     use InteractsWithPublications;
     use LazilyRefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->fakeGoogleDrive();
+    }
+
     public function test_full_workflow_from_submission_to_download(): void
     {
         Storage::fake('local');
@@ -199,45 +205,46 @@ class PublicationWorkflowTest extends TestCase
         $this->actingAs($petugas)->get(route('documents.download', $publication))->assertForbidden();
     }
 
-    public function test_pdfs_are_stored_and_served_from_google_drive_when_oauth_token_is_present(): void
+    public function test_pdfs_are_stored_and_served_through_google_drive_storage(): void
     {
-        $driveCalls = [];
-        \Illuminate\Support\Facades\Http::fake(function (\Illuminate\Http\Client\Request $request) use (&$driveCalls) {
-            $url = $request->url();
-            $driveCalls[] = $request->method().' '.$url;
+        Storage::fake('local');
 
-            if (str_contains($url, '/permissions')) {
-                return \Illuminate\Support\Facades\Http::response(['id' => 'anyoneWithLink'], 200);
+        $fakeDrive = new class extends \App\Services\GoogleDriveStorage
+        {
+            private int $seq = 1;
+
+            public function assertConfigured(): void {}
+
+            public function uploadLocalFile(string $path, string $name, string $mimeType): string
+            {
+                $id = 'gdrive-file-'.$this->seq++;
+                Storage::disk('local')->put('fake-drive/'.$id, (string) file_get_contents($path));
+
+                return 'drive:'.$id;
             }
 
-            if (str_starts_with($url, 'https://www.googleapis.com/upload/drive/v3/files')) {
-                static $uploadIdx = 0;
-                $ids = ['gdrive-file-pub-1', 'gdrive-file-kk-1', 'gdrive-file-rev-1'];
-
-                return \Illuminate\Support\Facades\Http::response(['id' => $ids[$uploadIdx++] ?? 'gdrive-file-extra'], 200);
+            public function exists(string $path): bool
+            {
+                return $this->isDrivePath($path) && Storage::disk('local')->exists('fake-drive/'.substr($path, 6));
             }
 
-            if (str_contains($url, 'alt=media')) {
-                return \Illuminate\Support\Facades\Http::response('%PDF-1.4 drive-pdf-content', 200);
+            public function response(string $path, string $name, string $mimeType, bool $download = false): \Symfony\Component\HttpFoundation\BinaryFileResponse|\Symfony\Component\HttpFoundation\StreamedResponse
+            {
+                $local = 'fake-drive/'.substr($path, 6);
+
+                return response()->file(Storage::disk('local')->path($local), ['Content-Type' => $mimeType]);
             }
 
-            if (str_contains($url, 'fields=id%2Ctrashed') || str_contains($url, 'fields=id,trashed')) {
-                return \Illuminate\Support\Facades\Http::response(['id' => 'folder-cached', 'trashed' => false], 200);
+            public function localPathForZip(string $path, array &$temporaryPaths): string
+            {
+                return Storage::disk('local')->path('fake-drive/'.substr($path, 6));
             }
+        };
 
-            if ($request->method() === 'GET' && str_starts_with($url, 'https://www.googleapis.com/drive/v3/files')) {
-                return \Illuminate\Support\Facades\Http::response(['files' => [['id' => 'folder-found', 'name' => 'folder']]], 200);
-            }
-
-            return \Illuminate\Support\Facades\Http::response(['id' => 'folder-created'], 200);
-        });
+        $this->app->instance(\App\Services\GoogleDriveStorage::class, $fakeDrive);
 
         [, $ketuaTim, $author] = $this->makeTeam();
         $petugas = User::factory()->petugasDls()->create();
-        $ketuaDls = User::factory()->ketuaDls()->create([
-            'google_access_token' => 'ya29.valid-admin-token',
-            'google_token_expires_at' => now()->addHour(),
-        ]);
         $arc = ArcPublication::factory()->create(['team_id' => $author->team_id]);
         $item = ChecklistItem::factory()->create();
 
@@ -245,14 +252,14 @@ class PublicationWorkflowTest extends TestCase
         $this->actingAs($author)->post(route('publications.store'), $this->arcPayload($arc));
         $publication = Publication::firstOrFail();
         $pubFile = $publication->files()->firstOrFail();
-        $this->assertSame('gdrive:gdrive-file-pub-1', $pubFile->file_path);
+        $this->assertSame('drive:gdrive-file-1', $pubFile->file_path);
 
         // 2. Generate PDF Kartu Kendali -> tersimpan ke Google Drive
         $this->actingAs($ketuaTim)->post(route('quality-cards.store', $publication), [
             'answers' => [$item->id => ['status' => 'sesuai']],
         ]);
         $card = $publication->qualityCards()->firstOrFail();
-        $this->assertSame('gdrive:gdrive-file-kk-1', $card->pdf_path);
+        $this->assertSame('drive:gdrive-file-2', $card->pdf_path);
 
         // 3. Upload PDF Detail Revisi -> tersimpan ke Google Drive
         $this->actingAs($petugas)->post(route('revisions.store', $publication), [
@@ -260,11 +267,12 @@ class PublicationWorkflowTest extends TestCase
             'file' => $this->pdfUpload('revisi.pdf'),
         ]);
         $revision = $publication->revisions()->firstOrFail();
-        $this->assertSame('gdrive:gdrive-file-rev-1', $revision->file_path);
+        $this->assertSame('drive:gdrive-file-3', $revision->file_path);
 
-        // 4. Buka file PDF -> redirect langsung ke Google Drive viewer
+        // 4. Buka file PDF melalui FileController
         $this->actingAs($author)->get(route('files.publication', $pubFile))
-            ->assertRedirect('https://drive.google.com/file/d/gdrive-file-pub-1/view');
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
 
         // 5. Unduh paket ZIP dari Google Drive saat publikasi selesai
         $publication->update(['status' => PublicationStatus::Selesai, 'completed_at' => now()]);

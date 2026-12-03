@@ -18,6 +18,12 @@ class QualityCardTest extends TestCase
     use InteractsWithPublications;
     use LazilyRefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->fakeGoogleDrive();
+    }
+
     public function test_ketua_tim_approves_with_complete_checklist_and_pdf_is_generated(): void
     {
         Storage::fake('local');

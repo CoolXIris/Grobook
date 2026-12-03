@@ -15,8 +15,6 @@ use ZipArchive;
 
 class DocumentController extends Controller
 {
-    public function __construct(private DocumentStorage $documentStorage) {}
-
     public function index(): View
     {
         $publications = Publication::withStatus(PublicationStatus::Selesai)
@@ -54,7 +52,7 @@ class DocumentController extends Controller
             $files['Kartu Kendali - '.$publication->number.'.pdf'] = $publication->latestQualityCard->pdf_path;
         }
 
-        abort_if($fileContents === [], 404, 'Dokumen final tidak ditemukan.');
+        abort_if($files === [], 404, 'Dokumen final tidak ditemukan.');
 
         $zipPath = tempnam(sys_get_temp_dir(), 'grobook-');
         abort_if($zipPath === false, 500, 'File sementara ZIP tidak dapat dibuat.');

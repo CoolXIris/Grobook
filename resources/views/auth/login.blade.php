@@ -6,7 +6,7 @@
     <div class="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
         <div class="relative hidden overflow-hidden text-white lg:flex lg:flex-col"
              style="background: radial-gradient(720px 420px at 12% -6%, rgb(14 159 219 / 0.28), transparent 62%), radial-gradient(560px 380px at 96% 88%, rgb(10 110 189 / 0.35), transparent 60%), linear-gradient(165deg, #0b1d33 0%, #102a4c 58%, #0b1d33 100%);">
-            <div class="flex items-center gap-3 px-10 pt-9">
+            <div class="relative z-10 flex items-center gap-3 px-10 pt-9">
                 <div class="flex items-center gap-2.5 rounded-xl bg-white/95 p-2 shadow-lift">
                     <img src="{{ asset('img/logo_grobook.png') }}" alt="Logo Grobook" class="size-8 object-contain">
                     <div class="h-6 w-px bg-line"></div>
@@ -18,7 +18,20 @@
                 </div>
             </div>
 
-            <div class="relative z-10 flex flex-1 flex-col justify-center px-10 py-12">
+            <div class="absolute right-10 top-9 z-10 hidden w-60 rotate-2 xl:block">
+                <div class="cropmarks rounded-xl border border-line bg-card p-4 text-ink shadow-pop">
+                    <p class="kicker">Halaman katalog</p>
+                    <p class="mt-1 font-display text-sm font-bold leading-snug">Provinsi Sumatera Selatan Dalam Angka 2026</p>
+                    <div class="mt-2.5 space-y-1 font-mono text-[10px] text-muted">
+                        <p>Katalog&nbsp;&nbsp;: 16000.2601</p>
+                        <p>ISSN&nbsp;&nbsp;&nbsp;&nbsp;: 2723-4568</p>
+                        <p>Ukuran&nbsp;&nbsp;: 15,5 x 23 cm</p>
+                    </div>
+                    <div class="barcode mt-3 h-5 text-ink/70"></div>
+                </div>
+            </div>
+
+            <div class="relative z-10 flex flex-1 flex-col justify-center px-10 py-8">
                 <p class="kicker mb-4 !text-cyan">Sistem pengajuan naskah publikasi</p>
                 <h1 class="max-w-xl font-display text-5xl font-black leading-[1.08] tracking-tight">
                     Dari naskah,<br>menjadi <em class="italic text-cyan">terbitan</em>.
@@ -41,19 +54,6 @@
                             <div class="mx-2 mb-8 h-px flex-1 border-t border-dashed border-cyan/40"></div>
                         @endif
                     @endforeach
-                </div>
-            </div>
-
-            <div class="absolute right-10 bottom-24 hidden w-64 -rotate-2 xl:block">
-                <div class="cropmarks rounded-xl border border-line bg-card p-4 text-ink shadow-pop">
-                    <p class="kicker">Halaman katalog</p>
-                    <p class="mt-1 font-display text-sm font-bold leading-snug">Provinsi Sumatera Selatan Dalam Angka 2026</p>
-                    <div class="mt-2.5 space-y-1 font-mono text-[10px] text-muted">
-                        <p>Katalog&nbsp;&nbsp;: 16000.2601</p>
-                        <p>ISSN&nbsp;&nbsp;&nbsp;&nbsp;: 2723-4568</p>
-                        <p>Ukuran&nbsp;&nbsp;: 15,5 x 23 cm</p>
-                    </div>
-                    <div class="barcode mt-3 h-5 text-ink/70"></div>
                 </div>
             </div>
 

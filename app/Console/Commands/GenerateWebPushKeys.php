@@ -45,13 +45,26 @@ class GenerateWebPushKeys extends Command
             'curve_name' => 'prime256v1',
             'private_key_type' => OPENSSL_KEYTYPE_EC,
         ];
+        $tempConfigPath = null;
         if ($configPath !== null) {
             // OpenSSL reads the process environment during PHP startup, so pass
             // the config explicitly when the compiled-in Windows path is absent.
             $options['config'] = $configPath;
+        } else {
+            $tempConfigPath = tempnam(sys_get_temp_dir(), 'openssl-');
+            if ($tempConfigPath !== false) {
+                file_put_contents($tempConfigPath, "[req]\ndefault_bits = 2048\n");
+                $options['config'] = $tempConfigPath;
+            }
         }
 
-        $key = openssl_pkey_new($options);
+        try {
+            $key = openssl_pkey_new($options);
+        } finally {
+            if (is_string($tempConfigPath)) {
+                @unlink($tempConfigPath);
+            }
+        }
         if ($key === false) {
             $errors = [];
             while (($error = openssl_error_string()) !== false) {

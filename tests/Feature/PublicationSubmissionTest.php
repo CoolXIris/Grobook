@@ -24,6 +24,12 @@ class PublicationSubmissionTest extends TestCase
     use InteractsWithPublications;
     use LazilyRefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->fakeGoogleDrive();
+    }
+
     public function test_tim_naskah_can_submit_arc_publication(): void
     {
         Storage::fake('local');

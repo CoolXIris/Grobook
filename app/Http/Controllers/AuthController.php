@@ -26,7 +26,7 @@ class AuthController extends Controller
 
         return $driver
             ->scopes(['https://www.googleapis.com/auth/drive.file'])
-            ->with(['access_type' => 'offline', 'prompt' => 'consent'])
+            ->with(['access_type' => 'offline'])
             ->redirect();
     }
 

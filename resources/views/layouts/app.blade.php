@@ -121,7 +121,24 @@
                         aria-label="Aktifkan notifikasi push">
                         Aktifkan notifikasi
                     </button>
-                    <span class="chip bg-blue-soft text-brand-deep ring-1 ring-inset ring-brand/25">{{ auth()->user()->role->label() }}</span>
+                    @php($availableRoles = auth()->user()->assignedRoles())
+                    @if (count($availableRoles) > 1)
+                        <form method="POST" action="{{ route('role.switch') }}" class="inline-block">
+                            @csrf
+                            <select name="role"
+                                    aria-label="Ganti Role Aktif"
+                                    onchange="this.form.submit()"
+                                    class="cursor-pointer rounded-full border border-brand/25 bg-blue-soft px-3 py-1 text-xs font-semibold text-brand-deep transition hover:border-brand focus:border-brand focus:outline-none">
+                                @foreach ($availableRoles as $roleOption)
+                                    <option value="{{ $roleOption->value }}" @selected(auth()->user()->role === $roleOption)>
+                                        {{ $roleOption->label() }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </form>
+                    @else
+                        <span class="chip bg-blue-soft text-brand-deep ring-1 ring-inset ring-brand/25">{{ auth()->user()->role->label() }}</span>
+                    @endif
                     @if (auth()->user()->avatar)
                         <img src="{{ auth()->user()->avatar }}" alt="" class="size-8 rounded-full ring-1 ring-line-strong" referrerpolicy="no-referrer">
                     @else

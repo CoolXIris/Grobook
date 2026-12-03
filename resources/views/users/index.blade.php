@@ -53,7 +53,15 @@
                     </div>
                 </td>
                 <td class="px-4 py-3 font-mono text-xs text-muted">{{ $user->email }}</td>
-                <td class="px-4 py-3"><span class="chip bg-paper text-ink ring-1 ring-inset ring-line-strong">{{ $user->role->label() }}</span></td>
+                <td class="px-4 py-3">
+                    <div class="flex flex-wrap gap-1">
+                        @foreach ($user->assignedRoles() as $assignedRole)
+                            <span class="chip {{ $user->role === $assignedRole ? 'bg-blue-soft text-brand-deep ring-1 ring-inset ring-brand/25' : 'bg-paper text-ink ring-1 ring-inset ring-line-strong' }}">
+                                {{ $assignedRole->label() }}
+                            </span>
+                        @endforeach
+                    </div>
+                </td>
                 <td class="px-4 py-3 text-muted">{{ $user->team?->name ?? '—' }}</td>
                 <td class="whitespace-nowrap px-4 py-3 text-right !pr-5">
                     <div class="flex justify-end gap-1">

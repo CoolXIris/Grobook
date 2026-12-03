@@ -94,15 +94,10 @@ class PublicationWorkflow
 
             if ($file !== null) {
                 $originalName = $file->getClientOriginalName();
-<<<<<<< HEAD
-                $driveFileName = ($publication->number ?? 'PUB-'.$publication->id).'-revisi-'.$originalName;
-                $filePath = $this->documentStorage->storeUploadedPdf($file, 'revisions/'.$publication->id, $driveFileName);
-=======
                 $filePath = $this->googleDrive->uploadUploadedFile(
                     $file,
                     'Revisi '.$publication->number.' - '.$originalName,
                 );
->>>>>>> 1470a103982915b49fd423c012e3dbdd16cba649
             }
 
             $revision = Revision::create([
@@ -190,22 +185,14 @@ class PublicationWorkflow
 
     private function storeFile(Publication $publication, UploadedFile $file, string $driveLink, User $user, int $version): PublicationFile
     {
-        $originalName = $file->getClientOriginalName();
-        $driveFileName = ($publication->number ?? 'PUB-'.$publication->id).'-v'.$version.'-'.$originalName;
-
         return PublicationFile::create([
             'publication_id' => $publication->id,
             'version' => $version,
-<<<<<<< HEAD
-            'file_path' => $this->documentStorage->storeUploadedPdf($file, 'publications/'.$publication->id, $driveFileName),
-            'original_name' => $originalName,
-=======
             'file_path' => $this->googleDrive->uploadUploadedFile(
                 $file,
                 'Naskah '.$publication->number.' - v'.$version.'.pdf',
             ),
             'original_name' => $file->getClientOriginalName(),
->>>>>>> 1470a103982915b49fd423c012e3dbdd16cba649
             'drive_link' => $driveLink,
             'uploaded_by' => $user->id,
         ]);
