@@ -118,10 +118,89 @@ const initFlash = () => {
     });
 };
 
+const initWebPush = () => {
+    const button = $('[data-push-toggle]');
+    if (!button) return;
+
+    const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    if (!supported) {
+        button.textContent = 'Notifikasi tidak didukung';
+        button.disabled = true;
+        button.title = 'Gunakan browser modern dan koneksi HTTPS untuk notifikasi push.';
+        return;
+    }
+
+    let subscription = null;
+    const csrf = $('meta[name="csrf-token"]')?.content;
+    const setState = (active) => {
+        button.textContent = active ? 'Matikan notifikasi' : 'Aktifkan notifikasi';
+        button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        button.disabled = false;
+    };
+
+    button.disabled = true;
+    navigator.serviceWorker.register('/sw.js')
+        .then((registration) => registration.pushManager.getSubscription())
+        .then((current) => {
+            subscription = current;
+            setState(Boolean(current));
+        })
+        .catch(() => {
+            button.textContent = 'Notifikasi tidak tersedia';
+            button.title = 'Push memerlukan HTTPS (atau localhost) dan izin service worker.';
+        });
+
+    button.addEventListener('click', async () => {
+        button.disabled = true;
+        try {
+            const registration = await navigator.serviceWorker.ready;
+            if (subscription) {
+                const endpoint = subscription.endpoint;
+                await fetch(button.dataset.destroyUrl, {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
+                    body: JSON.stringify({ endpoint }),
+                });
+                await subscription.unsubscribe();
+                subscription = null;
+                setState(false);
+                return;
+            }
+
+            const permission = await Notification.requestPermission();
+            if (permission !== 'granted') {
+                button.textContent = permission === 'denied' ? 'Izin notifikasi diblokir' : 'Aktifkan notifikasi';
+                button.title = 'Izinkan notifikasi Grobook melalui pengaturan browser.';
+                button.disabled = permission === 'denied';
+                return;
+            }
+
+            const keyResponse = await fetch(button.dataset.keyUrl, { headers: { Accept: 'application/json' } });
+            const { publicKey } = await keyResponse.json();
+            if (!publicKey) throw new Error('Kunci VAPID belum dipasang pada server.');
+
+            const applicationServerKey = Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/')), (char) => char.charCodeAt(0));
+            subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+            const response = await fetch(button.dataset.storeUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
+                body: JSON.stringify(subscription.toJSON()),
+            });
+            if (!response.ok) throw new Error('Langganan notifikasi gagal disimpan.');
+            setState(true);
+        } catch (error) {
+            button.textContent = 'Gagal mengaktifkan';
+            button.title = error.message;
+            button.disabled = false;
+        }
+    });
+};
+
 document.addEventListener('DOMContentLoaded', () => {
     initSidebar();
     initDropzones();
     initDateMasks();
     initTableSearch();
     initFlash();
+    initWebPush();
 });

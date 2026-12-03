@@ -12,6 +12,7 @@ use App\Http\Controllers\FileController;
 use App\Http\Controllers\FinalReviewController;
 use App\Http\Controllers\HistoryController;
 use App\Http\Controllers\PublicationController;
+use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\QualityCardController;
 use App\Http\Controllers\RevisionController;
 use App\Http\Controllers\TeamController;
@@ -35,6 +36,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/publikasi', [PublicationController::class, 'index'])->name('publications.index');
     Route::get('/publikasi/{publication}', [PublicationController::class, 'show'])->name('publications.show');
     Route::get('/histori', [HistoryController::class, 'index'])->name('history.index');
+    Route::get('/notifikasi/push/key', [PushSubscriptionController::class, 'key'])->name('push.key');
+    Route::post('/notifikasi/push/subscription', [PushSubscriptionController::class, 'store'])->name('push.store');
+    Route::delete('/notifikasi/push/subscription', [PushSubscriptionController::class, 'destroy'])->name('push.destroy');
 
     Route::middleware('role:ketua_dls')->group(function () {
         Route::get('/pengaturan/google-drive', [AuthController::class, 'showGoogleDriveSettings'])->name('google-drive.settings');

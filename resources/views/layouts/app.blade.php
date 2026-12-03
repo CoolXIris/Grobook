@@ -113,6 +113,14 @@
                 <div class="flex shrink-0 items-center gap-3">
                     <p class="hidden font-mono text-xs text-muted md:block">{{ now()->translatedFormat('d F Y') }}</p>
                     <span class="hidden h-4 w-px bg-line-strong md:block"></span>
+                    <button type="button" data-push-toggle
+                        data-key-url="{{ route('push.key') }}"
+                        data-store-url="{{ route('push.store') }}"
+                        data-destroy-url="{{ route('push.destroy') }}"
+                        class="rounded-lg border border-line-strong px-3 py-2 text-xs font-semibold text-ink transition hover:border-brand hover:text-brand"
+                        aria-label="Aktifkan notifikasi push">
+                        Aktifkan notifikasi
+                    </button>
                     <span class="chip bg-blue-soft text-brand-deep ring-1 ring-inset ring-brand/25">{{ auth()->user()->role->label() }}</span>
                     @if (auth()->user()->avatar)
                         <img src="{{ auth()->user()->avatar }}" alt="" class="size-8 rounded-full ring-1 ring-line-strong" referrerpolicy="no-referrer">

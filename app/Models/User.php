@@ -54,6 +54,11 @@ class User extends Authenticatable
         return $this->hasMany(QualityCard::class);
     }
 
+    public function pushSubscriptions(): HasMany
+    {
+        return $this->hasMany(PushSubscription::class);
+    }
+
     public function hasRole(Role ...$roles): bool
     {
         return in_array($this->role, $roles, true);

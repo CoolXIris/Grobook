@@ -5,12 +5,14 @@ namespace App\Services;
 use App\Enums\PublicationStatus;
 use App\Enums\RevisionStage;
 use App\Enums\TimelineAction;
+use App\Enums\Role;
 use App\Models\Publication;
 use App\Models\PublicationFile;
 use App\Models\QualityCard;
 use App\Models\Revision;
 use App\Models\TimelineEvent;
 use App\Models\User;
+use App\Notifications\PublicationWorkflowNotification;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -41,6 +43,7 @@ class PublicationWorkflow
 
             $this->storeFile($publication, $file, $driveLink, $user, 1);
             $this->record($publication, $user, TimelineAction::Submitted, 'Pengajuan publikasi '.$publication->type->label());
+            $this->notify($publication, [$publication->team->ketuaTim], 'Pengajuan naskah baru', "{$publication->number} telah diajukan oleh tim pembuat naskah dan menunggu review Anda.");
 
             return $publication;
         });
@@ -70,6 +73,7 @@ class PublicationWorkflow
 
             $publication->update(['status' => PublicationStatus::ReviewDls]);
             $this->record($publication, $ketuaTim, TimelineAction::ContentApproved, 'Kartu kendali kualitas diisi dan naskah disetujui untuk lanjut ke review Petugas DLS.');
+            $this->notify($publication, $this->teamAuthors($publication)->concat($this->usersWithRole(Role::PetugasDls)), 'Naskah diteruskan ke Petugas DLS', "{$publication->number} disetujui Ketua Tim dan membutuhkan review layout non-konten oleh Petugas DLS.");
 
             return $card;
         });
@@ -115,6 +119,7 @@ class PublicationWorkflow
                 'stage' => $stage->value,
                 'revision_id' => $revision->id,
             ]);
+            $this->notify($publication, $this->teamAuthors($publication), 'Naskah perlu direvisi', "{$publication->number} perlu direvisi. Catatan: {$comment}");
 
             return $revision;
         });
@@ -143,6 +148,10 @@ class PublicationWorkflow
             ]);
 
             $this->record($publication, $user, TimelineAction::Resubmitted, 'Naskah hasil revisi diajukan ulang.');
+            $recipients = $openRevision?->stage === RevisionStage::KetuaTim
+                ? collect([$publication->team->ketuaTim])
+                : $this->usersWithRole(Role::PetugasDls);
+            $this->notify($publication, $recipients, 'Naskah revisi diajukan ulang', "{$publication->number} telah diperbaiki oleh tim pembuat naskah dan siap ditinjau kembali.");
 
             return $publication;
         });
@@ -153,6 +162,7 @@ class PublicationWorkflow
         return DB::transaction(function () use ($publication, $petugas) {
             $publication->update(['status' => PublicationStatus::ReviewAkhir]);
             $this->record($publication, $petugas, TimelineAction::ForwardedToFinal, 'Layout dan non-konten sesuai, naskah diteruskan ke Ketua DLS untuk pengecekan akhir.');
+            $this->notify($publication, $this->teamAuthors($publication)->concat(collect([$publication->team->ketuaTim]))->concat($this->usersWithRole(Role::KetuaDls)), 'Naskah masuk pengecekan akhir', "{$publication->number} lolos review layout dan non-konten, lalu diteruskan ke Ketua DLS untuk pengecekan final.");
 
             return $publication;
         });
@@ -167,6 +177,7 @@ class PublicationWorkflow
             ]);
 
             $this->record($publication, $ketuaDls, TimelineAction::FinalApproved, 'Pengecekan akhir disetujui. Naskah siap diunggah ke portal publikasi pusat.');
+            $this->notify($publication, $this->teamAuthors($publication)->concat(collect([$publication->team->ketuaTim]))->concat($this->usersWithRole(Role::PetugasDls))->concat($this->usersWithRole(Role::KetuaDls)), 'Naskah publikasi disetujui', "{$publication->number} telah disetujui dan siap dipublikasikan.");
 
             return $publication;
         });
@@ -199,5 +210,38 @@ class PublicationWorkflow
             'description' => $description,
             'metadata' => $metadata,
         ]);
+    }
+
+    /** @return \Illuminate\Support\Collection<int, User> */
+    private function teamAuthors(Publication $publication): \Illuminate\Support\Collection
+    {
+        return User::where('team_id', $publication->team_id)
+            ->where('role', Role::TimNaskah->value)
+            ->get();
+    }
+
+    /** @return \Illuminate\Support\Collection<int, User> */
+    private function usersWithRole(Role $role): \Illuminate\Support\Collection
+    {
+        return User::where('role', $role->value)->get();
+    }
+
+    /** @param iterable<User|null> $recipients */
+    private function notify(Publication $publication, iterable $recipients, string $title, string $message): void
+    {
+        $recipientIds = collect($recipients)
+            ->filter()
+            ->unique('id')
+            ->pluck('id')
+            ->all();
+        if ($recipientIds === []) {
+            return;
+        }
+
+        DB::afterCommit(function () use ($publication, $recipientIds, $title, $message): void {
+            User::whereKey($recipientIds)->get()->each(
+                fn (User $recipient) => $recipient->notify(new PublicationWorkflowNotification($publication, $title, $message)),
+            );
+        });
     }
 }
