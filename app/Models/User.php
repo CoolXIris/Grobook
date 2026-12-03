@@ -100,57 +100,13 @@ class User extends Authenticatable
         return $this->hasMany(QualityCard::class);
     }
 
-    /**
-     * All Role enums assigned to this account.
-     *
-     * @return list<Role>
-     */
-    public function assignedRoles(): array
+    public function pushSubscriptions(): HasMany
     {
-        $raw = is_array($this->roles) ? $this->roles : [];
-        if ($this->role !== null && ! in_array($this->role->value, $raw, true)) {
-            $raw[] = $this->role->value;
-        }
-
-        $result = [];
-        foreach (Role::cases() as $case) {
-            if (in_array($case->value, $raw, true)) {
-                $result[] = $case;
-            }
-        }
-
-        return $result;
-    }
-
-    public function hasAssignedRole(Role ...$roles): bool
-    {
-        $assigned = $this->assignedRoles();
-
-        foreach ($roles as $role) {
-            if (in_array($role, $assigned, true)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    public function isSuperAdmin(): bool
-    {
-        return $this->hasAssignedRole(Role::KetuaDls);
+        return $this->hasMany(PushSubscription::class);
     }
 
     public function hasRole(Role ...$roles): bool
     {
         return in_array($this->role, $roles, true);
-    }
-
-    #[Scope]
-    protected function withAssignedRole(Builder $query, Role $role): void
-    {
-        $query->where(function (Builder $q) use ($role) {
-            $q->where('role', $role->value)
-                ->orWhereJsonContains('roles', $role->value);
-        });
     }
 }

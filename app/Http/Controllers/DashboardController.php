@@ -22,6 +22,13 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
+        $pipeline = [
+            'konten' => Publication::visibleTo($user)->withStatus(PublicationStatus::Diajukan, PublicationStatus::RevisiKetuaTim)->count(),
+            'layout' => Publication::visibleTo($user)->withStatus(PublicationStatus::ReviewDls, PublicationStatus::RevisiDls)->count(),
+            'akhir' => Publication::visibleTo($user)->withStatus(PublicationStatus::ReviewAkhir, PublicationStatus::RevisiKetuaDls)->count(),
+            'terbit' => Publication::visibleTo($user)->withStatus(PublicationStatus::Selesai)->count(),
+        ];
+
         [$counts, $actionItems, $actionLabel, $actionRoute] = match ($user->role) {
             Role::TimNaskah => [
                 [
@@ -75,6 +82,7 @@ class DashboardController extends Controller
             'actionLabel' => $actionLabel,
             'actionRoute' => $actionRoute,
             'recent' => $recent,
+            'pipeline' => $pipeline,
         ]);
     }
 }

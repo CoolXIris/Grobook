@@ -3,47 +3,67 @@
 @section('title', 'Unduh Dokumen Final')
 
 @section('content')
-    <p class="mb-4 text-sm text-slate-600">Publikasi yang telah disetujui Ketua DLS (status Selesai). Unduh paket berisi naskah final (PDF) dan kartu kendali kualitas (PDF).</p>
+<x-page-header
+    kicker="Tugas Saya | Petugas DLS"
+    title="Unduh Dokumen Final"
+    description="Publikasi yang telah disetujui Ketua DLS (status Selesai). Unduh paket berisi naskah final (PDF) dan kartu kendali kualitas (PDF) untuk diunggah ke portal publikasi pusat.">
+    <x-slot:actions>
+        <div class="relative">
+            <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
+            <input type="search" placeholder="Cari judul atau pembuat..." class="input !w-60 !pl-9" data-table-search data-target="#docs-table" data-count="#docs-search-count">
+        </div>
+    </x-slot:actions>
+</x-page-header>
 
-    <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table class="min-w-full divide-y divide-slate-200 text-sm">
-            <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <tr>
-                    <th class="px-4 py-3">Judul</th>
-                    <th class="px-4 py-3">Tipe</th>
-                    <th class="px-4 py-3">Pembuat / Tim</th>
-                    <th class="px-4 py-3">Selesai Pada</th>
-                    <th class="px-4 py-3 w-56"></th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-                @forelse ($publications as $publication)
-                    <tr class="hover:bg-slate-50">
-                        <td class="max-w-md px-4 py-3">
-                            <p class="font-medium text-slate-800">{{ $publication->title }}</p>
-                            <p class="mt-0.5 text-xs text-slate-500">{{ $publication->number }}</p>
-                        </td>
-                        <td class="px-4 py-3">
-                            <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold {{ $publication->type === \App\Enums\PublicationType::Arc ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-700' }}">{{ $publication->type->label() }}</span>
-                        </td>
-                        <td class="px-4 py-3">
-                            <p>{{ $publication->user->name }}</p>
-                            <p class="text-xs text-slate-500">{{ $publication->team->name }}</p>
-                        </td>
-                        <td class="px-4 py-3 whitespace-nowrap">{{ $publication->completed_at?->format('d/m/Y H:i') }}</td>
-                        <td class="px-4 py-3 text-right whitespace-nowrap">
-                            <a href="{{ route('publications.show', $publication) }}" class="font-semibold text-slate-600 hover:underline">Detail</a>
-                            <a href="{{ route('documents.download', $publication) }}" class="ml-3 rounded-lg bg-blue-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700">Unduh ZIP</a>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="5" class="px-4 py-8 text-center text-slate-500">Belum ada publikasi berstatus Selesai.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
+<div class="reveal mb-3 flex items-center gap-2">
+    <span class="badge-done">{{ $publications->total() }} selesai</span>
+    <span id="docs-search-count" class="font-mono text-xs text-faint"></span>
+</div>
 
-    @if ($publications->hasPages())
-        <div class="mt-4">{{ $publications->links() }}</div>
-    @endif
+<div class="card reveal overflow-x-auto">
+    <table id="docs-table" class="min-w-full text-sm">
+        <thead>
+            <tr class="border-b border-line bg-surface">
+                <th class="th !pl-5">Judul</th>
+                <th class="th">Tipe</th>
+                <th class="th">Pembuat / Tim</th>
+                <th class="th">Selesai Pada</th>
+                <th class="th w-56 !pr-5"></th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-line/60">
+            @forelse ($publications as $publication)
+            <tr class="transition-colors hover:bg-surface" data-search="{{ mb_strtolower($publication->title.' '.$publication->number.' '.$publication->user->name.' '.$publication->team->name) }}">
+                <td class="max-w-md px-4 py-3 !pl-5">
+                    <p class="font-semibold text-ink">{{ $publication->title }}</p>
+                    <p class="mt-0.5 font-mono text-[11px] text-faint">{{ $publication->number }}</p>
+                </td>
+                <td class="px-4 py-3"><x-type-chip :type="$publication->type" /></td>
+                <td class="px-4 py-3">
+                    <p class="font-medium">{{ $publication->user->name }}</p>
+                    <p class="text-xs text-muted">{{ $publication->team->name }}</p>
+                </td>
+                <td class="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted">{{ $publication->completed_at?->format('d/m/Y H:i') }}</td>
+                <td class="whitespace-nowrap px-4 py-3 text-right !pr-5">
+                    <div class="flex justify-end gap-1.5">
+                        <a href="{{ route('publications.show', $publication) }}" class="btn btn-ghost btn-sm"><x-icon name="eye" class="size-3.5" /> Detail</a>
+                        <a href="{{ route('documents.download', $publication) }}" class="btn btn-success btn-sm"><x-icon name="download" class="size-3.5" /> Unduh ZIP</a>
+                    </div>
+                </td>
+            </tr>
+            @empty
+            <tr>
+                <td colspan="5" class="px-5 py-8"><x-empty-state icon="archive" text="Belum ada publikasi berstatus Selesai." /></td>
+            </tr>
+            @endforelse
+            <tr data-search-empty class="hidden">
+                <td colspan="5" class="px-5 py-8"><x-empty-state icon="search" text="Tidak ada publikasi yang cocok dengan pencarian." /></td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+@if ($publications->hasPages())
+<div class="mt-4">{{ $publications->links() }}</div>
+@endif
 @endsection

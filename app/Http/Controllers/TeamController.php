@@ -6,11 +6,14 @@ use App\Enums\Role;
 use App\Models\ArcPublication;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\GoogleDriveStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Throwable;
 
 class TeamController extends Controller
 {
@@ -326,13 +329,23 @@ class TeamController extends Controller
         return redirect()->route('teams.index')->with('success', 'Data tim berhasil diperbarui.');
     }
 
-    public function destroy(Team $team): RedirectResponse
+    public function destroy(Team $team, GoogleDriveStorage $storage): RedirectResponse
     {
-        DB::transaction(function () use ($team) {
+        $filePaths = [];
+
+        DB::transaction(function () use ($team, &$filePaths) {
             User::where('team_id', $team->id)->update(['team_id' => null]);
             ArcPublication::where('team_id', $team->id)->update(['team_id' => null]);
 
-            foreach ($team->publications()->with('qualityCards')->get() as $publication) {
+            foreach ($team->publications()->with(['qualityCards', 'files', 'revisions'])->get() as $publication) {
+                $filePaths = array_merge(
+                    $filePaths,
+                    $publication->files->pluck('file_path')->filter()->all(),
+                    $publication->revisions->pluck('file_path')->filter()->all(),
+                    $publication->qualityCards->pluck('pdf_path')->filter()->all(),
+                    array_filter([$publication->final_archive_path]),
+                );
+
                 $publication->files()->delete();
                 $publication->revisions()->delete();
                 foreach ($publication->qualityCards as $card) {
@@ -345,6 +358,17 @@ class TeamController extends Controller
 
             $team->delete();
         });
+
+        foreach (array_unique($filePaths) as $filePath) {
+            try {
+                $storage->delete($filePath);
+            } catch (Throwable $exception) {
+                Log::warning('Gagal menghapus file publikasi dari Google Drive setelah tim dihapus.', [
+                    'path' => $filePath,
+                    'exception' => $exception->getMessage(),
+                ]);
+            }
+        }
 
         return redirect()->route('teams.index')->with('success', 'Tim pembuat naskah berhasil dihapus.');
     }

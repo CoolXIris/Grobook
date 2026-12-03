@@ -3,68 +3,79 @@
 @section('title', 'Kelola User')
 
 @section('content')
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2">
-            <a href="{{ route('users.index') }}" class="rounded-full px-3 py-1.5 text-sm font-semibold {{ $roleFilter === null ? 'bg-blue-800 text-white' : 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-50' }}">Semua</a>
-            @foreach ($roles as $role)
-                <a href="{{ route('users.index', ['role' => $role->value]) }}" class="rounded-full px-3 py-1.5 text-sm font-semibold {{ $roleFilter === $role ? 'bg-blue-800 text-white' : 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-50' }}">{{ $role->label() }}</a>
-            @endforeach
-        </div>
-        <a href="{{ route('users.create') }}" class="rounded-lg bg-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">+ Daftarkan Akun</a>
-    </div>
+<x-page-header
+    kicker="Kelola | Ketua DLS"
+    title="Kelola User"
+    description="Daftarkan akun Google pegawai beserta perannya. Akun aktif otomatis saat yang bersangkutan login dengan Google.">
+    <x-slot:actions>
+        <a href="{{ route('users.create') }}" class="btn btn-primary"><x-icon name="plus" class="size-4" /> Daftarkan Akun</a>
+    </x-slot:actions>
+</x-page-header>
 
-    @error('user')
-        <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $message }}</div>
-    @enderror
+<div class="reveal mb-4 flex flex-wrap items-center gap-2">
+    <a href="{{ route('users.index') }}" class="btn btn-sm !rounded-full {{ $roleFilter === null ? 'btn-primary' : 'btn-ghost' }}">Semua</a>
+    @foreach ($roles as $role)
+    <a href="{{ route('users.index', ['role' => $role->value]) }}" class="btn btn-sm !rounded-full {{ $roleFilter === $role ? 'btn-primary' : 'btn-ghost' }}">{{ $role->label() }}</a>
+    @endforeach
+</div>
 
-    <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table class="min-w-full divide-y divide-slate-200 text-sm">
-            <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <tr>
-                    <th class="px-4 py-3">Nama</th>
-                    <th class="px-4 py-3">Akun Google</th>
-                    <th class="px-4 py-3">Role</th>
-                    <th class="px-4 py-3">Tim</th>
-                    <th class="px-4 py-3 w-36"></th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-                @forelse ($users as $user)
-                    <tr class="hover:bg-slate-50">
-                        <td class="px-4 py-3 font-medium text-slate-800">
-                            {{ $user->name }}
-                            @if ($user->id === auth()->id())
-                                <span class="ml-1 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">Anda</span>
-                            @endif
-                        </td>
-                        <td class="px-4 py-3 text-slate-600">{{ $user->email }}</td>
-                        <td class="px-4 py-3">
-                            <div class="flex flex-wrap gap-1">
-                                @foreach ($user->assignedRoles() as $assignedRole)
-                                    <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold {{ $user->role === $assignedRole ? 'bg-blue-50 text-blue-800 ring-1 ring-inset ring-blue-600/20' : 'bg-slate-100 text-slate-600' }}">
-                                        {{ $assignedRole->label() }}
-                                    </span>
-                                @endforeach
-                            </div>
-                        </td>
-                        <td class="px-4 py-3 text-slate-600">{{ $user->team?->name ?? '—' }}</td>
-                        <td class="px-4 py-3 text-right whitespace-nowrap">
-                            <a href="{{ route('users.edit', $user) }}" class="font-semibold text-blue-700 hover:underline">Edit</a>
-                            <form action="{{ route('users.destroy', $user) }}" method="POST" class="ml-2 inline" onsubmit="return confirm('Hapus akun {{ $user->email }}?')">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="font-semibold text-red-600 hover:underline">Hapus</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="5" class="px-4 py-8 text-center text-slate-500">Tidak ada akun pada filter ini.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
+@error('user')
+<div class="reveal mb-4 flex items-center gap-2.5 rounded-lg border border-red/30 bg-red-soft px-4 py-3 text-sm font-medium text-red">
+    <x-icon name="alert" class="size-4 shrink-0" /> {{ $message }}
+</div>
+@enderror
 
-    @if ($users->hasPages())
-        <div class="mt-4">{{ $users->links() }}</div>
-    @endif
+<div class="card reveal overflow-x-auto">
+    <table class="min-w-full text-sm">
+        <thead>
+            <tr class="border-b border-line bg-surface">
+                <th class="th !pl-5">Nama</th>
+                <th class="th">Akun Google</th>
+                <th class="th">Role</th>
+                <th class="th">Tim</th>
+                <th class="th w-36 !pr-5"></th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-line/60">
+            @forelse ($users as $user)
+            <tr class="transition-colors hover:bg-surface">
+                <td class="px-4 py-3 !pl-5">
+                    <div class="flex items-center gap-2.5">
+                        @if ($user->avatar)
+                        <img src="{{ $user->avatar }}" alt="" class="size-8 shrink-0 rounded-full ring-1 ring-line-strong" referrerpolicy="no-referrer">
+                        @else
+                        <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-blue-soft text-xs font-bold text-brand-deep ring-1 ring-inset ring-brand/25">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
+                        @endif
+                        <span class="font-semibold text-ink">{{ $user->name }}</span>
+                        @if ($user->id === auth()->id())
+                        <span class="chip bg-blue-soft text-brand-deep ring-1 ring-inset ring-brand/25">Anda</span>
+                        @endif
+                    </div>
+                </td>
+                <td class="px-4 py-3 font-mono text-xs text-muted">{{ $user->email }}</td>
+                <td class="px-4 py-3"><span class="chip bg-paper text-ink ring-1 ring-inset ring-line-strong">{{ $user->role->label() }}</span></td>
+                <td class="px-4 py-3 text-muted">{{ $user->team?->name ?? '—' }}</td>
+                <td class="whitespace-nowrap px-4 py-3 text-right !pr-5">
+                    <div class="flex justify-end gap-1">
+                        <a href="{{ route('users.edit', $user) }}" class="btn btn-ghost btn-sm"><x-icon name="edit" class="size-3.5" /> Edit</a>
+                        <form action="{{ route('users.destroy', $user) }}" method="POST" class="inline" onsubmit="return confirm('Hapus akun {{ $user->email }}?')">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-sm text-red transition hover:bg-red-soft"><x-icon name="trash" class="size-3.5" /> Hapus</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            @empty
+            <tr>
+                <td colspan="5" class="px-5 py-8"><x-empty-state icon="users" text="Tidak ada akun pada filter ini." /></td>
+            </tr>
+            @endforelse
+        </tbody>
+    </table>
+</div>
+
+@if ($users->hasPages())
+<div class="mt-4">{{ $users->links() }}</div>
+@endif
 @endsection
