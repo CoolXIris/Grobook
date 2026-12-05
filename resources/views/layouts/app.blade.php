@@ -47,7 +47,6 @@
                     ]],
                     ['group' => 'Arsip', 'items' => [
                         ['route' => 'publications.index', 'label' => 'Daftar Publikasi', 'roles' => null, 'icon' => 'book'],
-                        ['route' => 'history.index', 'label' => 'Histori Publikasi', 'roles' => null, 'icon' => 'history'],
                     ]],
                 ];
             @endphp

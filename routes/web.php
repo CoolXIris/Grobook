@@ -45,6 +45,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:ketua_dls')->group(function () {
         Route::get('/pengaturan/google-drive', [AuthController::class, 'showGoogleDriveSettings'])->name('google-drive.settings');
         Route::get('/pengaturan/google-drive/hubungkan', [AuthController::class, 'redirectToGoogleDrive'])->name('google-drive.connect');
+        Route::delete('/pengaturan/google-drive', [AuthController::class, 'resetGoogleDriveConnection'])->name('google-drive.reset');
     });
 
     Route::get('/file/naskah/{publicationFile}', [FileController::class, 'publicationFile'])->name('files.publication');
@@ -76,6 +77,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/review-dls', [DlsReviewController::class, 'index'])->name('reviews.dls.index');
         Route::post('/publikasi/{publication}/teruskan', [DlsReviewController::class, 'forward'])->name('reviews.dls.forward');
         Route::resource('checklist-sections', ChecklistSectionController::class)->except(['index', 'show']);
+        Route::post('/checklist-items/reorder', [ChecklistItemController::class, 'reorder'])->name('checklist-items.reorder');
         Route::resource('checklist-items', ChecklistItemController::class)->except(['show']);
         Route::resource('arc-publications', ArcPublicationController::class)->except(['show']);
         Route::get('/ketua-tim', [TeamController::class, 'index'])->name('teams.index');

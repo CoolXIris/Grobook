@@ -38,8 +38,7 @@ class KartuKendaliGenerator
             ->where('action', TimelineAction::ForwardedToFinal)
             ->last()?->created_at;
 
-        $petugasNames = User::where('role', Role::PetugasDls)->orderBy('name')->pluck('name');
-        $ketuaDlsNames = User::where('role', Role::KetuaDls)->orderBy('name')->pluck('name');
+        $petugasNames = User::withAssignedRole(Role::PetugasDls)->orderBy('name')->pluck('name');
 
         $progres = [
             [
@@ -60,18 +59,6 @@ class KartuKendaliGenerator
                 'diterima' => $card->approved_at,
                 'selesai' => $forwardedAt,
             ],
-            [
-                'uraian' => 'Ketua Tim Diseminasi dan Layanan Statistik',
-                'nama' => $ketuaDlsNames,
-                'diterima' => $forwardedAt,
-                'selesai' => $publication->completed_at,
-            ],
-            [
-                'uraian' => 'Kepala BPS Provinsi',
-                'nama' => collect(['Moh Wahyu Yulianto, S.Si., S.S.T., M.Si.']),
-                'diterima' => null,
-                'selesai' => null,
-            ],
         ];
 
         $pdf = Pdf::loadView('pdf.kartu-kendali', [
@@ -86,6 +73,7 @@ class KartuKendaliGenerator
             $pdf->output(),
             'Kartu Kendali '.$publication->number.' - v'.$card->id.'.pdf',
             'application/pdf',
+            'kartu-kendali',
         );
     }
 }

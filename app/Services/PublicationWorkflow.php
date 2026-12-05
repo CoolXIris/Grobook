@@ -97,6 +97,7 @@ class PublicationWorkflow
                 $filePath = $this->googleDrive->uploadUploadedFile(
                     $file,
                     'Revisi '.$publication->number.' - '.$originalName,
+                    'revisions/'.$publication->id,
                 );
             }
 
@@ -162,6 +163,14 @@ class PublicationWorkflow
         return DB::transaction(function () use ($publication, $petugas) {
             $publication->update(['status' => PublicationStatus::ReviewAkhir]);
             $this->record($publication, $petugas, TimelineAction::ForwardedToFinal, 'Layout dan non-konten sesuai, naskah diteruskan ke Ketua DLS untuk pengecekan akhir.');
+
+            $latestCard = $publication->latestQualityCard()->first();
+            if ($latestCard !== null) {
+                $latestCard->update([
+                    'pdf_path' => $this->kartuKendali->generate($latestCard),
+                ]);
+            }
+
             $this->notify($publication, $this->publicationAuthors($publication)->concat(collect([$publication->team->ketuaTim]))->concat($this->usersWithRole(Role::KetuaDls)), 'Naskah masuk pengecekan akhir', "{$publication->number} lolos review layout dan non-konten, lalu diteruskan ke Ketua DLS untuk pengecekan final.");
 
             return $publication;
@@ -191,6 +200,7 @@ class PublicationWorkflow
             'file_path' => $this->googleDrive->uploadUploadedFile(
                 $file,
                 'Naskah '.$publication->number.' - v'.$version.'.pdf',
+                'publications/'.$publication->id,
             ),
             'original_name' => $file->getClientOriginalName(),
             'drive_link' => $driveLink,

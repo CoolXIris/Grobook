@@ -81,7 +81,7 @@ class DocumentController extends Controller
             }
 
             $zipOpened = false;
-            $archivePath = $storage->uploadLocalFile($zipPath, $archiveName, 'application/zip');
+            $archivePath = $storage->uploadLocalFile($zipPath, $archiveName, 'application/zip', 'archives');
             $publication->update(['final_archive_path' => $archivePath]);
         } finally {
             if ($zipOpened) {

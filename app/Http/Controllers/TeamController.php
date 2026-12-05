@@ -64,20 +64,19 @@ class TeamController extends Controller
         $email = mb_strtolower($data['ketua_tim_email']);
         $ketuaTim = User::where('email', $email)->first();
 
-        if ($ketuaTim !== null && $ketuaTim->role !== Role::KetuaTim) {
-            return back()->withErrors(['ketua_tim_email' => 'Akun tersebut sudah memiliki role '.$ketuaTim->role->label().' dan tidak bisa dijadikan ketua tim.'])->withInput();
-        }
-
         if ($ketuaTim?->ledTeam !== null) {
             return back()->withErrors(['ketua_tim_email' => 'Akun tersebut sudah memimpin tim lain.'])->withInput();
         }
 
         DB::transaction(function () use ($data, $email, $ketuaTim) {
-            $ketuaTim ??= User::create([
-                'name' => str($email)->before('@')->toString(),
-                'email' => $email,
-                'role' => Role::KetuaTim,
-            ]);
+            if ($ketuaTim === null) {
+                $ketuaTim = User::create([
+                    'name' => str($email)->before('@')->toString(),
+                    'email' => $email,
+                    'role' => Role::KetuaTim,
+                    'roles' => [Role::KetuaTim->value],
+                ]);
+            }
 
             $code = ! empty($data['code'])
                 ? mb_strtoupper(trim($data['code']))
@@ -88,7 +87,16 @@ class TeamController extends Controller
                 'name' => $data['name'],
                 'ketua_tim_id' => $ketuaTim->id,
             ]);
-            $ketuaTim->update(['team_id' => $team->id]);
+
+            $roles = array_values(array_unique([
+                ...array_map(fn (Role $r) => $r->value, $ketuaTim->assignedRoles()),
+                Role::KetuaTim->value,
+            ]));
+
+            $ketuaTim->update([
+                'team_id' => $team->id,
+                'roles' => $roles,
+            ]);
 
             $arcIds = array_map('intval', $data['arc_publication_ids'] ?? []);
             if ($arcIds !== []) {
@@ -178,9 +186,6 @@ class TeamController extends Controller
 
                 $targetUser = $rowId ? User::find($rowId) : $existingByEmail;
                 if ($targetUser !== null) {
-                    if (in_array($targetUser->role, [Role::PetugasDls, Role::KetuaDls], true)) {
-                        return back()->withErrors(['members' => "Akun {$rowEmail} memiliki role {$targetUser->role->label()} dan tidak dapat dimasukkan ke tim."])->withInput();
-                    }
                     if ($targetUser->team_id !== null && $targetUser->team_id !== $team->id) {
                         return back()->withErrors(['members' => "Akun {$rowEmail} sudah terdaftar di tim lain."])->withInput();
                     }
@@ -208,16 +213,28 @@ class TeamController extends Controller
                             'name' => $row['name'],
                             'email' => $rowEmail,
                             'role' => $roleEnum,
+                            'roles' => [$roleEnum->value],
                             'team_id' => $team->id,
                             'nip' => $row['nip'] ?? null,
                             'jabatan' => $row['jabatan'] ?? null,
                             'phone' => $row['phone'] ?? null,
                         ]);
                     } else {
+                        $otherRoles = array_values(array_filter(
+                            array_map(fn (Role $r) => $r->value, $user->assignedRoles()),
+                            fn (string $r) => ! in_array($r, [Role::KetuaTim->value, Role::TimNaskah->value], true)
+                        ));
+                        $updatedRoles = array_values(array_unique([...$otherRoles, $roleEnum->value]));
+
+                        $activeRole = in_array($user->role?->value, [Role::PetugasDls->value, Role::KetuaDls->value], true)
+                            ? $user->role
+                            : $roleEnum;
+
                         $user->update([
                             'name' => $row['name'],
                             'email' => $rowEmail,
-                            'role' => $roleEnum,
+                            'role' => $activeRole,
+                            'roles' => $updatedRoles,
                             'team_id' => $team->id,
                             'nip' => $row['nip'] ?? null,
                             'jabatan' => $row['jabatan'] ?? null,
@@ -272,10 +289,6 @@ class TeamController extends Controller
                 $emailChanged = true;
                 $candidate = User::where('email', $email)->first();
 
-                if ($candidate !== null && $candidate->role !== Role::KetuaTim) {
-                    return back()->withErrors(['ketua_tim_email' => 'Akun tersebut sudah memiliki role '.$candidate->role->label().' dan tidak bisa dijadikan ketua tim.'])->withInput();
-                }
-
                 if ($candidate?->ledTeam !== null && $candidate->ledTeam->id !== $team->id) {
                     return back()->withErrors(['ketua_tim_email' => 'Akun tersebut sudah memimpin tim lain.'])->withInput();
                 }
@@ -304,7 +317,16 @@ class TeamController extends Controller
                     $oldKetua->update(['team_id' => null]);
                 }
 
-                $newKetuaTim->update(['role' => Role::KetuaTim, 'team_id' => $team->id]);
+                $roles = array_values(array_unique([
+                    ...array_map(fn (Role $r) => $r->value, $newKetuaTim->assignedRoles()),
+                    Role::KetuaTim->value,
+                ]));
+
+                $activeRole = in_array($newKetuaTim->role?->value, [Role::PetugasDls->value, Role::KetuaDls->value], true)
+                    ? $newKetuaTim->role
+                    : Role::KetuaTim;
+
+                $newKetuaTim->update(['role' => $activeRole, 'roles' => $roles, 'team_id' => $team->id]);
             }
 
             $code = ! empty($data['code'])

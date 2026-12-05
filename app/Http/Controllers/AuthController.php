@@ -32,9 +32,26 @@ class AuthController extends Controller
 
     public function showGoogleDriveSettings(): View
     {
+        $defaultKetuaDls = User::withAssignedRole(Role::KetuaDls)
+            ->where(function ($query) {
+                $query->whereNotNull('google_refresh_token')
+                    ->orWhereNotNull('google_access_token');
+            })
+            ->orderByRaw('CASE WHEN google_refresh_token IS NOT NULL THEN 0 ELSE 1 END')
+            ->orderBy('id')
+            ->first();
+
         return view('google-drive.settings', [
             'connection' => GoogleDriveConnection::query()->first(),
+            'defaultKetuaDls' => $defaultKetuaDls,
         ]);
+    }
+
+    public function resetGoogleDriveConnection(): RedirectResponse
+    {
+        GoogleDriveConnection::query()->delete();
+
+        return redirect()->route('google-drive.settings')->with('success', 'Pengaturan akun Google Drive khusus dihapus. Penyimpanan kembali menggunakan default akun Google Ketua DLS.');
     }
 
     public function redirectToGoogleDrive(Request $request): RedirectResponse
@@ -132,13 +149,7 @@ class AuthController extends Controller
         $connection = GoogleDriveConnection::query()->first();
         $googleId = (string) $googleUser->getId();
 
-        if ($connection !== null && $connection->google_id !== $googleId) {
-            return redirect()->route('google-drive.settings')->withErrors([
-                'google_drive' => 'Drive Grobook sudah terhubung ke akun lain. Gunakan akun Gmail yang sama agar file lama tetap bisa diakses.',
-            ]);
-        }
-
-        $refreshToken = $googleUser->refreshToken ?: $connection?->refresh_token;
+        $refreshToken = $googleUser->refreshToken ?: ($connection?->google_id === $googleId ? $connection->refresh_token : null);
 
         if (! is_string($refreshToken) || $refreshToken === '') {
             return redirect()->route('google-drive.settings')->withErrors([

@@ -17,7 +17,7 @@
         <input type="hidden" name="sync_members" value="1">
         @endif
 
-        <div class="card cropmarks reveal p-6 sm:p-7">
+        <div class="card cropmarks reveal relative z-10 p-6 sm:p-7">
             <div class="mb-5 flex items-center gap-3">
                 <span class="font-mono text-xs font-semibold text-cyan">01</span>
                 <h2 class="text-sm font-bold text-ink">Identitas Tim</h2>
@@ -44,7 +44,7 @@
         </div>
 
         @php($selectedArcIds = array_map('intval', old('arc_publication_ids', $team->exists ? $team->arcPublications->pluck('id')->all() : [])))
-        <div class="card reveal p-6 sm:p-7" style="--d: 60ms">
+        <div class="card reveal relative z-30 p-6 sm:p-7" style="--d: 60ms">
             <div class="mb-5 flex items-center gap-3">
                 <span class="font-mono text-xs font-semibold text-cyan">02</span>
                 <h2 class="text-sm font-bold text-ink">Penugasan Judul Publikasi ARC</h2>
@@ -121,13 +121,13 @@
         'id' => $m->id,
         'email' => $m->email,
         'name' => $m->name,
-        'role' => $m->role->value,
+        'role' => ($team->ketua_tim_id === $m->id) ? 'ketua_tim' : 'tim_naskah',
         'nip' => $m->nip,
         'jabatan' => $m->jabatan,
         'phone' => $m->phone,
         ]))
 
-        <div class="card reveal p-6 sm:p-7" style="--d: 120ms">
+        <div class="card reveal relative z-10 p-6 sm:p-7" style="--d: 120ms">
             <div class="mb-5 flex items-center gap-3">
                 <span class="font-mono text-xs font-semibold text-cyan">03</span>
                 <h2 id="team-members-caption" class="text-sm font-bold text-ink">Ketua Tim &amp; Anggota Tim Pembuat Naskah</h2>
@@ -146,7 +146,7 @@
                         <tr class="border-b border-line">
                             <th class="th min-w-52 !px-3">Email (Akun Google) *</th>
                             <th class="th min-w-44 !px-3">Nama *</th>
-                            <th class="th min-w-44 !px-3">Role *</th>
+                            <th class="th min-w-48 !px-3">Role *</th>
                             <th class="th min-w-36 !px-3">NIP</th>
                             <th class="th min-w-40 !px-3">Jabatan</th>
                             <th class="th min-w-36 !px-3">No. Telepon</th>

@@ -44,11 +44,10 @@
         <thead>
             <tr>
                 <th class="no">No</th>
-                <th style="width: 130px;">Uraian</th>
+                <th style="width: 140px;">Uraian</th>
                 <th>Nama</th>
-                <th class="center" style="width: 62px;">Diterima</th>
-                <th class="center" style="width: 62px;">Selesai diperiksa</th>
-                <th class="center" style="width: 70px;">Tanda tangan</th>
+                <th class="center" style="width: 72px;">Diterima</th>
+                <th class="center" style="width: 72px;">Selesai diperiksa</th>
             </tr>
         </thead>
         <tbody>
@@ -63,7 +62,6 @@
                     </td>
                     <td class="center">{{ $row['diterima']?->format('d/m/Y') }}</td>
                     <td class="center">{{ $row['selesai']?->format('d/m/Y') }}</td>
-                    <td class="ttd"></td>
                 </tr>
             @endforeach
         </tbody>

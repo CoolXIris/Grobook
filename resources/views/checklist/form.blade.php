@@ -24,14 +24,9 @@
                 </select>
             </x-field>
 
-            <div class="grid grid-cols-2 gap-4">
-                <x-field name="number" label="Nomor Butir" required hint="Nomor urut yang tampil pada kartu kendali.">
-                    <input type="number" id="number" name="number" value="{{ old('number', $item->number) }}" min="1" max="999" class="input font-mono" required>
-                </x-field>
-                <x-field name="position" label="Posisi Urut" required hint="Urutan tampil dalam bagian.">
-                    <input type="number" id="position" name="position" value="{{ old('position', $item->position ?? $item->number) }}" min="1" max="999" class="input font-mono" required>
-                </x-field>
-            </div>
+            <x-field name="number" label="Nomor Butir" required hint="Nomor urut yang tampil pada kartu kendali. Jika nomor sudah dipakai, butir tersebut dan setelahnya akan bergeser otomatis.">
+                <input type="number" id="number" name="number" value="{{ old('number', $item->number) }}" min="1" max="999" class="input font-mono" required>
+            </x-field>
 
             <x-field name="group_label" label="Label Kelompok" hint="Opsional, mis. KOVER DEPAN, HALAMAN KATALOG. Ditampilkan sebagai sub-judul di atas butir.">
                 <input type="text" id="group_label" name="group_label" value="{{ old('group_label', $item->group_label) }}" maxlength="100" class="input">

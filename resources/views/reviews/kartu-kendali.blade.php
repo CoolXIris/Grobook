@@ -42,7 +42,6 @@
                 </div>
                 <div class="flex items-center gap-3">
                     <span class="font-mono text-sm font-semibold text-brand"><span id="checked-count">0</span><span class="text-faint">/{{ $totalItems }}</span></span>
-                    <button type="button" id="mark-all" class="btn btn-ghost btn-sm"><x-icon name="check" class="size-3.5" /> Tandai Semua Sesuai</button>
                 </div>
             </div>
             <div class="meter mt-3"><span id="progress-bar" style="width: 0%"></span></div>
@@ -122,11 +121,6 @@
     };
 
     checkboxes.forEach(cb => cb.addEventListener('change', syncApproveButton));
-
-    document.getElementById('mark-all')?.addEventListener('click', () => {
-        checkboxes.forEach(cb => cb.checked = true);
-        syncApproveButton();
-    });
 
     syncApproveButton();
 </script>

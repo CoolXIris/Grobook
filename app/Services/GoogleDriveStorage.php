@@ -2,11 +2,14 @@
 
 namespace App\Services;
 
+use App\Enums\Role;
 use App\Models\GoogleDriveConnection;
+use App\Models\User;
 use Google\Client;
 use Google\Http\MediaFileUpload;
 use Google\Service\Drive;
 use Google\Service\Drive\DriveFile;
+use Google\Service\Drive\Permission;
 use Google\Service\Exception as GoogleServiceException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -23,7 +26,16 @@ class GoogleDriveStorage
 
     public function isDrivePath(?string $path): bool
     {
-        return $path !== null && str_starts_with($path, 'drive:');
+        return $path !== null && (str_starts_with($path, 'drive:') || str_starts_with($path, 'gdrive:'));
+    }
+
+    public function driveViewUrl(?string $path): ?string
+    {
+        if (! $this->isDrivePath($path)) {
+            return null;
+        }
+
+        return 'https://drive.google.com/file/d/'.$this->fileId((string) $path).'/view';
     }
 
     public function assertConfigured(): void
@@ -34,12 +46,32 @@ class GoogleDriveStorage
 
         $connection = GoogleDriveConnection::query()->first();
 
-        if ($connection === null || ! is_string($connection->refresh_token) || $connection->refresh_token === '') {
-            throw new RuntimeException('Akun Google Drive khusus Grobook belum dihubungkan. Buka menu Penyimpanan Google Drive sebagai Ketua DLS.');
+        if ($connection !== null && is_string($connection->refresh_token) && $connection->refresh_token !== '') {
+            return;
+        }
+
+        $ketuaDls = $this->defaultKetuaDlsUser();
+
+        if ($ketuaDls === null) {
+            throw new RuntimeException('Belum ada akun Google Drive yang terhubung. Silakan login sebagai Ketua DLS atau hubungkan akun di menu Penyimpanan Google Drive.');
         }
     }
 
-    public function uploadUploadedFile(UploadedFile $file, string $name): string
+    private function defaultKetuaDlsUser(): ?User
+    {
+        return User::withAssignedRole(Role::KetuaDls)
+            ->where(function ($query) {
+                $query->whereNotNull('google_refresh_token')
+                    ->orWhereNotNull('google_access_token');
+            })
+            ->orderByRaw('CASE WHEN google_refresh_token IS NOT NULL THEN 0 ELSE 1 END')
+            ->orderBy('id')
+            ->first();
+    }
+
+    private const ROOT_FOLDER_NAME = 'Grobook BPS Sumsel';
+
+    public function uploadUploadedFile(UploadedFile $file, string $name, string $folderPath = ''): string
     {
         $path = $file->getRealPath();
 
@@ -47,10 +79,10 @@ class GoogleDriveStorage
             throw new RuntimeException('File unggahan tidak dapat dibaca.');
         }
 
-        return $this->uploadLocalFile($path, $name, $file->getMimeType() ?: 'application/octet-stream');
+        return $this->uploadLocalFile($path, $name, $file->getMimeType() ?: 'application/octet-stream', $folderPath);
     }
 
-    public function uploadContents(string $contents, string $name, string $mimeType): string
+    public function uploadContents(string $contents, string $name, string $mimeType, string $folderPath = ''): string
     {
         $temporaryPath = tempnam(sys_get_temp_dir(), 'grobook-');
 
@@ -65,13 +97,13 @@ class GoogleDriveStorage
                 throw new RuntimeException('File sementara untuk unggahan Google Drive tidak dapat ditulis.');
             }
 
-            return $this->uploadLocalFile($temporaryPath, $name, $mimeType);
+            return $this->uploadLocalFile($temporaryPath, $name, $mimeType, $folderPath);
         } finally {
             @unlink($temporaryPath);
         }
     }
 
-    public function uploadLocalFile(string $path, string $name, string $mimeType): string
+    public function uploadLocalFile(string $path, string $name, string $mimeType, string $folderPath = ''): string
     {
         if (! is_file($path) || ! is_readable($path)) {
             throw new RuntimeException("File lokal tidak ditemukan atau tidak bisa dibaca: {$path}");
@@ -79,11 +111,15 @@ class GoogleDriveStorage
 
         $name = $this->safeDriveName($name);
         $client = $this->client();
+        $parentFolderId = $this->ensureFolderPath($folderPath);
+
         $client->setDefer(true);
 
         try {
-            // Omitting `parents` stores the file at the root of the connected Gmail's My Drive.
-            $metadata = new DriveFile(['name' => $name]);
+            $metadata = new DriveFile([
+                'name' => $name,
+                'parents' => [$parentFolderId],
+            ]);
 
             $request = $this->drive()->files->create($metadata, [
                 'fields' => 'id,name,mimeType,size',
@@ -124,6 +160,15 @@ class GoogleDriveStorage
 
         if ($result === false || ! $result->getId()) {
             throw new RuntimeException('Google Drive tidak mengembalikan ID file setelah unggahan.');
+        }
+
+        try {
+            $this->drive()->permissions->create($result->getId(), new Permission([
+                'role' => 'reader',
+                'type' => 'anyone',
+            ]));
+        } catch (\Throwable) {
+            // Biarkan unggahan tetap berhasil walaupun pengaturan izin publik gagal
         }
 
         return 'drive:'.$result->getId();
@@ -273,20 +318,42 @@ class GoogleDriveStorage
         $client->setAccessType('offline');
         $client->setScopes([Drive::DRIVE_FILE]);
 
-        $connection = GoogleDriveConnection::query()->firstOrFail();
+        $connection = GoogleDriveConnection::query()->first();
 
-        try {
-            $token = $client->fetchAccessTokenWithRefreshToken($connection->refresh_token);
-        } catch (\Throwable $exception) {
-            throw new RuntimeException('Akun Google Drive Grobook tidak dapat diakses. Hubungkan ulang akun Drive dari pengaturan.', previous: $exception);
+        if ($connection !== null && is_string($connection->refresh_token) && $connection->refresh_token !== '') {
+            $refreshToken = $connection->refresh_token;
+            $accessToken = null;
+        } else {
+            $ketuaDls = $this->defaultKetuaDlsUser();
+            $refreshToken = $ketuaDls?->google_refresh_token;
+            $accessToken = $ketuaDls?->google_access_token;
         }
 
-        if (! is_array($token) || ! isset($token['access_token']) || isset($token['error'])) {
-            throw new RuntimeException('Izin Google Drive Grobook sudah tidak berlaku. Hubungkan ulang akun Drive dari pengaturan.');
-        }
+        if (is_string($refreshToken) && $refreshToken !== '') {
+            try {
+                $token = $client->fetchAccessTokenWithRefreshToken($refreshToken);
+            } catch (\Throwable $exception) {
+                throw new RuntimeException('Akun Google Drive Grobook tidak dapat diakses. Hubungkan ulang akun Drive dari pengaturan.', previous: $exception);
+            }
 
-        $token['refresh_token'] ??= $connection->refresh_token;
-        $client->setAccessToken($token);
+            if (! is_array($token) || ! isset($token['access_token']) || isset($token['error'])) {
+                throw new RuntimeException('Izin Google Drive Grobook sudah tidak berlaku. Hubungkan ulang akun Drive dari pengaturan.');
+            }
+
+            $token['refresh_token'] ??= $refreshToken;
+            $client->setAccessToken($token);
+
+            if ($connection === null && isset($ketuaDls)) {
+                $ketuaDls->update([
+                    'google_access_token' => $token['access_token'],
+                    'google_token_expires_at' => isset($token['expires_in']) ? now()->addSeconds((int) $token['expires_in']) : $ketuaDls->google_token_expires_at,
+                ]);
+            }
+        } elseif (is_string($accessToken) && $accessToken !== '') {
+            $client->setAccessToken(['access_token' => $accessToken]);
+        } else {
+            throw new RuntimeException('Akun Google Drive belum terhubung.');
+        }
 
         return $this->client = $client;
     }
@@ -298,13 +365,59 @@ class GoogleDriveStorage
 
     private function fileId(string $path): string
     {
-        $id = substr($path, strlen('drive:'));
+        $id = str_starts_with($path, 'gdrive:')
+            ? substr($path, strlen('gdrive:'))
+            : substr($path, strlen('drive:'));
 
         if ($id === '') {
             throw new RuntimeException('Referensi file Google Drive tidak memiliki ID.');
         }
 
         return $id;
+    }
+
+    private function ensureFolderPath(string $folderPath): string
+    {
+        $parentId = $this->findOrCreateFolder(self::ROOT_FOLDER_NAME, null);
+
+        $segments = array_values(array_filter(explode('/', trim($folderPath, '/'))));
+        foreach ($segments as $segment) {
+            $parentId = $this->findOrCreateFolder($segment, $parentId);
+        }
+
+        return $parentId;
+    }
+
+    private function findOrCreateFolder(string $folderName, ?string $parentId): string
+    {
+        $escapedName = str_replace("'", "\\'", $folderName);
+        $query = "mimeType='application/vnd.google-apps.folder' and name='{$escapedName}' and trashed=false";
+        if ($parentId !== null) {
+            $query .= " and '{$parentId}' in parents";
+        } else {
+            $query .= " and 'root' in parents";
+        }
+
+        $existing = $this->drive()->files->listFiles([
+            'q' => $query,
+            'fields' => 'files(id,name)',
+            'pageSize' => 1,
+        ]);
+
+        $files = $existing->getFiles();
+        if (is_array($files) && isset($files[0]) && $files[0]->getId()) {
+            return $files[0]->getId();
+        }
+
+        $folderMeta = new DriveFile([
+            'name' => $folderName,
+            'mimeType' => 'application/vnd.google-apps.folder',
+            ...($parentId !== null ? ['parents' => [$parentId]] : []),
+        ]);
+
+        $created = $this->drive()->files->create($folderMeta, ['fields' => 'id']);
+
+        return $created->getId();
     }
 
     private function safeDriveName(string $name): string

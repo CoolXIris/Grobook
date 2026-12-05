@@ -16,7 +16,7 @@ class ChecklistSection extends Model
 
     public function items(): HasMany
     {
-        return $this->hasMany(ChecklistItem::class)->orderBy('position')->orderBy('id');
+        return $this->hasMany(ChecklistItem::class)->orderBy('number')->orderBy('id');
     }
 
     public function activeItems(): HasMany

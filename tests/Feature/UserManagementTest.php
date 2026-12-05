@@ -117,16 +117,29 @@ class UserManagementTest extends TestCase
         $this->assertSame($team->id, $member->team_id);
     }
 
-    public function test_ketua_tim_cannot_register_account_with_other_role(): void
+    public function test_ketua_tim_can_add_petugas_dls_or_ketua_dls_to_team_preserving_multirole(): void
     {
-        [, $ketuaTim] = $this->makeTeam();
+        [$team, $ketuaTim] = $this->makeTeam();
         $petugas = User::factory()->petugasDls()->create();
+        $ketuaDls = User::factory()->ketuaDls()->create();
 
         $this->actingAs($ketuaTim)->post(route('team-members.store'), [
             'email' => $petugas->email,
-        ])->assertSessionHasErrors('email');
+        ])->assertSessionHasNoErrors();
 
-        $this->assertNull($petugas->fresh()->team_id);
+        $petugas->refresh();
+        $this->assertSame($team->id, $petugas->team_id);
+        $this->assertTrue($petugas->hasAssignedRole(Role::PetugasDls));
+        $this->assertTrue($petugas->hasAssignedRole(Role::TimNaskah));
+
+        $this->actingAs($ketuaTim)->post(route('team-members.store'), [
+            'email' => $ketuaDls->email,
+        ])->assertSessionHasNoErrors();
+
+        $ketuaDls->refresh();
+        $this->assertSame($team->id, $ketuaDls->team_id);
+        $this->assertTrue($ketuaDls->hasAssignedRole(Role::KetuaDls));
+        $this->assertTrue($ketuaDls->hasAssignedRole(Role::TimNaskah));
     }
 
     public function test_ketua_tim_cannot_take_member_of_other_team(): void
@@ -174,17 +187,21 @@ class UserManagementTest extends TestCase
         $this->assertSame($team->id, $ketua->team_id);
     }
 
-    public function test_team_registration_rejects_account_with_other_role(): void
+    public function test_team_registration_allows_petugas_dls_as_ketua_tim_preserving_multirole(): void
     {
         $petugas = User::factory()->petugasDls()->create();
-        $author = User::factory()->create();
 
         $this->actingAs($petugas)->post(route('teams.store'), [
             'name' => 'Tim Baru',
-            'ketua_tim_email' => $author->email,
-        ])->assertSessionHasErrors('ketua_tim_email');
+            'ketua_tim_email' => $petugas->email,
+        ])->assertRedirect(route('teams.index'));
 
-        $this->assertDatabaseCount('teams', 0);
+        $team = Team::where('name', 'Tim Baru')->firstOrFail();
+        $petugas->refresh();
+        $this->assertSame($team->id, $petugas->team_id);
+        $this->assertSame($petugas->id, $team->ketua_tim_id);
+        $this->assertTrue($petugas->hasAssignedRole(Role::PetugasDls));
+        $this->assertTrue($petugas->hasAssignedRole(Role::KetuaTim));
     }
 
     public function test_team_registration_rejects_ketua_of_another_team(): void
@@ -275,6 +292,59 @@ class UserManagementTest extends TestCase
         $this->assertDatabaseMissing('checklist_sections', ['id' => $section->id]);
         $this->assertDatabaseMissing('checklist_items', ['id' => $item->id]);
         $this->assertDatabaseMissing('quality_card_answers', ['id' => $answer->id]);
+    }
+
+    public function test_checklist_items_auto_shift_numbers_and_support_drag_reorder(): void
+    {
+        $petugas = User::factory()->petugasDls()->create();
+        $section = ChecklistSection::factory()->create(['position' => 7, 'name' => 'DAFTAR PUSTAKA']);
+
+        $this->actingAs($petugas)->post(route('checklist-items.store'), [
+            'checklist_section_id' => $section->id,
+            'number' => 53,
+            'content' => 'Butir Awal 53',
+            'is_active' => '1',
+        ])->assertRedirect(route('checklist-items.index'));
+
+        $this->actingAs($petugas)->post(route('checklist-items.store'), [
+            'checklist_section_id' => $section->id,
+            'number' => 54,
+            'content' => 'Butir Awal 54',
+            'is_active' => '1',
+        ])->assertRedirect(route('checklist-items.index'));
+
+        $item53 = ChecklistItem::where('content', 'Butir Awal 53')->firstOrFail();
+        $item54 = ChecklistItem::where('content', 'Butir Awal 54')->firstOrFail();
+
+        // Sisipkan butir baru di nomor 54 -> butir 54 sebelumnya otomatis bergeser ke 55
+        $this->actingAs($petugas)->post(route('checklist-items.store'), [
+            'checklist_section_id' => $section->id,
+            'number' => 54,
+            'content' => 'Butir Sisipan Baru',
+            'is_active' => '1',
+        ])->assertRedirect(route('checklist-items.index'));
+
+        $inserted = ChecklistItem::where('content', 'Butir Sisipan Baru')->firstOrFail();
+        $this->assertSame(53, $item53->fresh()->number);
+        $this->assertSame(54, $inserted->fresh()->number);
+        $this->assertSame(55, $item54->fresh()->number);
+
+        // Drag butir 54 (inserted) ke posisi 53 -> inserted jadi 53, item53 jadi 54
+        $this->actingAs($petugas)->postJson(route('checklist-items.reorder'), [
+            'section_id' => $section->id,
+            'item_ids' => [$inserted->id, $item53->id, $item54->id],
+        ])->assertOk()->assertJson([
+            'ok' => true,
+            'numbers' => [
+                $inserted->id => 53,
+                $item53->id => 54,
+                $item54->id => 55,
+            ],
+        ]);
+
+        $this->assertSame(53, $inserted->fresh()->number);
+        $this->assertSame(54, $item53->fresh()->number);
+        $this->assertSame(55, $item54->fresh()->number);
     }
 
     public function test_petugas_dls_can_update_team_change_ketua_tim_assign_exclusive_arc_titles_and_delete_team(): void

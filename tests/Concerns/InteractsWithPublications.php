@@ -16,9 +16,10 @@ trait InteractsWithPublications
         {
             public function assertConfigured(): void {}
 
-            public function uploadLocalFile(string $path, string $name, string $mimeType): string
+            public function uploadLocalFile(string $path, string $name, string $mimeType, string $folderPath = ''): string
             {
-                $stored = 'fake-drive/'.uniqid('', true).'-'.$name;
+                $prefix = $folderPath !== '' ? trim($folderPath, '/').'/' : '';
+                $stored = 'fake-drive/'.$prefix.uniqid('', true).'-'.$name;
                 Storage::disk('local')->put($stored, (string) file_get_contents($path));
 
                 return $stored;

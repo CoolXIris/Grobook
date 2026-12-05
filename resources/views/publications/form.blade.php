@@ -37,8 +37,8 @@
                 <input type="hidden" name="type" value="{{ $type->value }}">
             @endif
 
-            <div class="card reveal overflow-hidden">
-                <div class="flex items-center gap-3 border-b border-line bg-surface px-6 py-4">
+            <div class="card reveal relative z-20">
+                <div class="flex items-center gap-3 rounded-t-xl border-b border-line bg-surface px-6 py-4">
                     <span class="font-mono text-xs font-semibold text-brand">01</span>
                     <h2 class="text-sm font-bold text-ink">Metadata Publikasi {{ $type->label() }}</h2>
                 </div>
@@ -145,7 +145,7 @@
                                        required>
                                 <ul id="romawi-listbox"
                                     role="listbox"
-                                    class="absolute z-20 mt-1 hidden max-h-52 w-full overflow-y-auto rounded-lg border border-line bg-card py-1 text-sm shadow-pop">
+                                    class="absolute z-30 mt-1 hidden max-h-52 w-full overflow-y-auto rounded-lg border border-line bg-card py-1 text-sm shadow-pop">
                                     @foreach ($romanOptions as $num => $roman)
                                         <li role="option"
                                             data-roman="{{ $roman }}"

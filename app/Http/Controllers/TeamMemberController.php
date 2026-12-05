@@ -46,15 +46,19 @@ class TeamMemberController extends Controller
             return back()->with('success', 'Akun tim pembuat naskah berhasil didaftarkan. Akun akan aktif saat yang bersangkutan login dengan Google.');
         }
 
-        if ($member->role !== Role::TimNaskah) {
-            return back()->withErrors(['email' => 'Akun tersebut sudah memiliki role '.$member->role->label().' dan tidak bisa dijadikan anggota tim.']);
-        }
-
         if ($member->team_id !== null && $member->team_id !== $team->id) {
             return back()->withErrors(['email' => 'Akun tersebut sudah terdaftar di tim lain.']);
         }
 
-        $member->update(['team_id' => $team->id]);
+        $roles = array_values(array_unique([
+            ...array_map(fn (Role $r) => $r->value, $member->assignedRoles()),
+            Role::TimNaskah->value,
+        ]));
+
+        $member->update([
+            'team_id' => $team->id,
+            'roles' => $roles,
+        ]);
 
         return back()->with('success', 'Akun berhasil dimasukkan ke tim Anda.');
     }
@@ -62,7 +66,7 @@ class TeamMemberController extends Controller
     public function destroy(Request $request, User $user): RedirectResponse
     {
         $team = $request->user()->ledTeam ?? $request->user()->team;
-        abort_if($team === null || $user->team_id !== $team->id || $user->role !== Role::TimNaskah, 403);
+        abort_if($team === null || $user->team_id !== $team->id || ! $user->hasAssignedRole(Role::TimNaskah), 403);
 
         $user->update(['team_id' => null]);
 

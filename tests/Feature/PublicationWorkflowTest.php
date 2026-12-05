@@ -57,8 +57,10 @@ class PublicationWorkflowTest extends TestCase
         $this->assertSame(PublicationStatus::ReviewDls, $publication->status);
         $this->assertSame(2, $publication->files()->count());
 
+        $cardBeforeForward = $publication->latestQualityCard()->first()->pdf_path;
         $this->actingAs($petugas)->post(route('reviews.dls.forward', $publication));
         $this->assertSame(PublicationStatus::ReviewAkhir, $publication->fresh()->status);
+        $this->assertNotSame($cardBeforeForward, $publication->latestQualityCard()->first()->pdf_path);
 
         $this->actingAs($ketuaDls)->post(route('reviews.final.approve', $publication));
         $publication->refresh();
@@ -215,7 +217,7 @@ class PublicationWorkflowTest extends TestCase
 
             public function assertConfigured(): void {}
 
-            public function uploadLocalFile(string $path, string $name, string $mimeType): string
+            public function uploadLocalFile(string $path, string $name, string $mimeType, string $folderPath = ''): string
             {
                 $id = 'gdrive-file-'.$this->seq++;
                 Storage::disk('local')->put('fake-drive/'.$id, (string) file_get_contents($path));
@@ -269,10 +271,9 @@ class PublicationWorkflowTest extends TestCase
         $revision = $publication->revisions()->firstOrFail();
         $this->assertSame('drive:gdrive-file-3', $revision->file_path);
 
-        // 4. Buka file PDF melalui FileController
+        // 4. Buka file PDF melalui FileController -> redirect langsung ke link Google Drive
         $this->actingAs($author)->get(route('files.publication', $pubFile))
-            ->assertOk()
-            ->assertHeader('content-type', 'application/pdf');
+            ->assertRedirect('https://drive.google.com/file/d/gdrive-file-1/view');
 
         // 5. Unduh paket ZIP dari Google Drive saat publikasi selesai
         $publication->update(['status' => PublicationStatus::Selesai, 'completed_at' => now()]);

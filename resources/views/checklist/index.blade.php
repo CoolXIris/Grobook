@@ -35,16 +35,29 @@
         <table class="min-w-full text-sm">
             <thead>
                 <tr class="border-b border-line">
-                    <th class="th w-16 !pl-5">No.</th>
+                    <th class="th w-24 !pl-5">No.</th>
                     <th class="th">Butir Pemeriksaan</th>
                     <th class="th w-28">Status</th>
                     <th class="th w-36 !pr-5"></th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-line/60">
+            <tbody class="checklist-sortable divide-y divide-line/60" data-section-id="{{ $section->id }}">
                 @forelse ($section->items as $item)
-                <tr class="transition-colors hover:bg-surface {{ $item->is_active ? '' : 'opacity-55' }}">
-                    <td class="px-4 py-3 align-top font-mono text-xs font-semibold text-brand !pl-5">{{ $item->number }}</td>
+                <tr draggable="true"
+                    data-item-id="{{ $item->id }}"
+                    class="checklist-row cursor-grab transition-colors hover:bg-surface active:cursor-grabbing {{ $item->is_active ? '' : 'opacity-55' }}">
+                    <td class="px-4 py-3 align-top !pl-5">
+                        <div class="flex items-center gap-2">
+                            <span class="drag-handle text-faint hover:text-ink" title="Seret untuk mengubah urutan nomor" aria-hidden="true">
+                                <svg class="size-4" viewBox="0 0 16 16" fill="currentColor">
+                                    <circle cx="5" cy="4" r="1.2"/><circle cx="11" cy="4" r="1.2"/>
+                                    <circle cx="5" cy="8" r="1.2"/><circle cx="11" cy="8" r="1.2"/>
+                                    <circle cx="5" cy="12" r="1.2"/><circle cx="11" cy="12" r="1.2"/>
+                                </svg>
+                            </span>
+                            <span class="item-number font-mono text-xs font-semibold text-brand">{{ $item->number }}</span>
+                        </div>
+                    </td>
                     <td class="px-4 py-3">
                         @if ($item->group_label)
                         <p class="mb-0.5 text-[11px] font-bold uppercase tracking-wide text-faint">{{ $item->group_label }}</p>
@@ -75,4 +88,103 @@
     </div>
 </div>
 @endforeach
+
+<script>
+    (() => {
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const reorderUrl = @json(route('checklist-items.reorder'));
+
+        document.querySelectorAll('.checklist-sortable').forEach(tbody => {
+            let draggedRow = null;
+
+            const clearIndicators = () => {
+                tbody.querySelectorAll('.checklist-row').forEach(row => {
+                    row.classList.remove('border-t-2', 'border-b-2', '!border-brand', 'bg-blue-soft/40');
+                });
+            };
+
+            tbody.addEventListener('dragstart', (e) => {
+                const row = e.target.closest('.checklist-row');
+                if (!row) return;
+                draggedRow = row;
+                row.classList.add('opacity-50');
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', row.dataset.itemId || '');
+            });
+
+            tbody.addEventListener('dragover', (e) => {
+                if (!draggedRow) return;
+                const targetRow = e.target.closest('.checklist-row');
+                if (!targetRow || targetRow === draggedRow || targetRow.parentElement !== tbody) return;
+
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                clearIndicators();
+
+                const rect = targetRow.getBoundingClientRect();
+                const insertBefore = (e.clientY - rect.top) < (rect.height / 2);
+                targetRow.classList.add(insertBefore ? 'border-t-2' : 'border-b-2', '!border-brand', 'bg-blue-soft/40');
+            });
+
+            tbody.addEventListener('drop', async (e) => {
+                if (!draggedRow) return;
+                const targetRow = e.target.closest('.checklist-row');
+                if (!targetRow || targetRow === draggedRow || targetRow.parentElement !== tbody) return;
+
+                e.preventDefault();
+                const rect = targetRow.getBoundingClientRect();
+                const insertBefore = (e.clientY - rect.top) < (rect.height / 2);
+
+                if (insertBefore) {
+                    tbody.insertBefore(draggedRow, targetRow);
+                } else {
+                    tbody.insertBefore(draggedRow, targetRow.nextSibling);
+                }
+
+                clearIndicators();
+
+                const sectionId = tbody.dataset.sectionId;
+                const itemIds = Array.from(tbody.querySelectorAll('.checklist-row')).map(r => Number(r.dataset.itemId));
+
+                try {
+                    const res = await fetch(reorderUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({
+                            section_id: Number(sectionId),
+                            item_ids: itemIds,
+                        }),
+                    });
+
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data.numbers) {
+                            tbody.querySelectorAll('.checklist-row').forEach(r => {
+                                const id = r.dataset.itemId;
+                                const numEl = r.querySelector('.item-number');
+                                if (numEl && data.numbers[id] !== undefined) {
+                                    numEl.textContent = data.numbers[id];
+                                }
+                            });
+                        }
+                    }
+                } catch (err) {
+                    console.error('Gagal menyimpan urutan butir:', err);
+                }
+            });
+
+            tbody.addEventListener('dragend', () => {
+                if (draggedRow) {
+                    draggedRow.classList.remove('opacity-50');
+                    draggedRow = null;
+                }
+                clearIndicators();
+            });
+        });
+    })();
+</script>
 @endsection
