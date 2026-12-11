@@ -12,7 +12,7 @@ class RoleAccountSeeder extends Seeder
     public function run(): void
     {
         $ketuaDls = User::updateOrCreate(
-            ['email' => 'miwozawazhell@gmail.com'],
+            ['email' => 'lapakstatistik16@gmail.com'],
             ['name' => 'Ketua DLS', 'role' => Role::KetuaDls, 'email_verified_at' => now()],
         );
 
